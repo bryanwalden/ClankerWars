@@ -1,0 +1,461 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#ff9c1a">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" href="./icon.svg" type="image/svg+xml">
+  <title>CLANKER WARS — 3D Robot Combat</title>
+  <link rel="stylesheet" href="./src/styles.css">
+</head>
+<body>
+  <canvas id="game-canvas" aria-label="CLANKER WARS 3D BattleBox Arena"></canvas>
+
+  <!-- Split-screen divider line -->
+  <div id="split-divider" class="split-divider" hidden aria-hidden="true"></div>
+
+  <main id="ui-root">
+    <!-- ═══════════════════ GARAGE SCREEN ═══════════════════ -->
+    <section id="garage-screen" class="screen garage-screen" aria-label="Robot Garage Customization">
+      <header class="garage-header">
+        <div class="brand-lockup">
+          <div class="hazard-bar" aria-hidden="true"></div>
+          <h1>CLANKER <span class="brand-accent">WARS</span></h1>
+          <p class="brand-sub">BATTLEBOX FABRICATION BAY</p>
+        </div>
+
+        <nav class="garage-top-controls" aria-label="Match Setup">
+          <select id="mode-select" class="steel-select" aria-label="Game Mode"></select>
+          <select id="theme-select" class="steel-select" aria-label="Arena Theme"></select>
+          <select id="ai-diff-select" class="steel-select" aria-label="AI Difficulty">
+            <option value="ROOKIE">AI: ROOKIE</option>
+            <option value="VETERAN" selected>AI: VETERAN</option>
+            <option value="APEX">AI: APEX</option>
+          </select>
+
+          <div class="segmented-group" role="group" aria-label="Active Bot Slot">
+            <button type="button" id="edit-p1" class="seg-btn p1-tab active">P1</button>
+            <button type="button" id="edit-p2" class="seg-btn p2-tab">P2/AI</button>
+          </div>
+
+          <button type="button" id="btn-share-qr" class="icon-btn" title="Share / QR Code">SHARE/QR</button>
+          <button type="button" id="btn-records" class="icon-btn" title="Hall of Clank Records">RECORDS</button>
+          <button type="button" id="btn-settings" class="icon-btn" title="Settings &amp; Audio Mixer">SETTINGS</button>
+          <span id="garage-pad-1" class="pad-pill">PAD1</span>
+          <button type="button" id="garage-mute-btn" class="icon-btn" aria-label="Toggle Sound">SFX</button>
+        </nav>
+      </header>
+
+      <div class="garage-body">
+        <!-- LEFT DOCK: Tabbed PARTS / TUNING / RIVALS -->
+        <aside class="garage-dock dock-left" aria-label="Modular Bot Builder">
+          <div class="dock-title-row">
+            <label for="bot-name-input" class="dock-label">BOT DESIGNATION</label>
+            <input id="bot-name-input" class="bot-name-input" type="text" maxlength="18" value="IRON VIPER">
+          </div>
+
+          <div class="dock-tabs" role="tablist" aria-label="Garage Tabs">
+            <button type="button" class="dock-tab active" data-tab="parts" role="tab" aria-selected="true">PARTS</button>
+            <button type="button" class="dock-tab" data-tab="tuning" role="tab" aria-selected="false">TUNING</button>
+            <button type="button" class="dock-tab" data-tab="rivals" role="tab" aria-selected="false">RIVALS</button>
+          </div>
+
+          <div id="tab-parts" class="parts-scroll"></div>
+          <div id="tab-tuning" class="parts-scroll" hidden></div>
+          <div id="tab-rivals" class="parts-scroll" hidden></div>
+        </aside>
+
+        <!-- Center Turntable Toolbar (leaves robot completely unobstructed!) -->
+        <div class="turntable-tools">
+          <div class="tool-bar-strip">
+            <button type="button" id="cam-light-btn" class="mini-tool-btn">LIGHT: STUDIO</button>
+            <button type="button" id="cam-wire-btn" class="mini-tool-btn">WIREFRAME</button>
+            <button type="button" id="cam-com-btn" class="mini-tool-btn">CoM SPHERE</button>
+            <button type="button" id="cam-photo-btn" class="mini-tool-btn">PHOTO MODE</button>
+            <button type="button" id="cam-snap-btn" class="mini-tool-btn">PNG</button>
+            <button type="button" id="btn-export-stl" class="mini-tool-btn" title="Export 3D-Printable STL Trophy">EXPORT STL</button>
+            <button type="button" id="btn-copy-challenge" class="mini-tool-btn" title="Copy #vs= Ghost Challenge Link">CHALLENGE LINK</button>
+          </div>
+          <span class="turntable-hint" aria-hidden="true">DRAG TO ORBIT · SCROLL TO ZOOM</span>
+        </div>
+
+        <!-- RIGHT DOCK: Visuals, Stats, Live Tests, Enter Arena -->
+        <aside class="garage-dock dock-right" aria-label="Paint, Telemetry, and Launch">
+          <section class="panel-card" aria-labelledby="paint-heading">
+            <h2 id="paint-heading" class="section-heading">PAINT &amp; WEATHERING</h2>
+            <div class="color-row">
+              <div class="color-group">
+                <span class="mini-label">CHASSIS</span>
+                <div id="chassis-swatches" class="swatch-grid"></div>
+              </div>
+              <label class="color-picker-wrap" for="chassis-color-picker">
+                <span>HEX</span>
+                <input type="color" id="chassis-color-picker" value="#c9342b">
+              </label>
+            </div>
+            <div class="color-row">
+              <div class="color-group">
+                <span class="mini-label">ACCENT</span>
+                <div id="accent-swatches" class="swatch-grid"></div>
+              </div>
+              <label class="color-picker-wrap" for="accent-color-picker">
+                <span>HEX</span>
+                <input type="color" id="accent-color-picker" value="#ffaa1d">
+              </label>
+            </div>
+            <div class="slider-row">
+              <label for="weathering-slider" class="mini-label">BATTLE WEATHERING</label>
+              <output id="weathering-out" for="weathering-slider">30%</output>
+            </div>
+            <input type="range" id="weathering-slider" class="steel-slider" min="0" max="100" step="10" value="30">
+          </section>
+
+          <section class="panel-card" aria-labelledby="stats-heading">
+            <h2 id="stats-heading" class="section-heading">COMBAT TELEMETRY <span id="weight-cap-badge" class="cap-badge">OK</span></h2>
+            <div id="stat-bars" class="stat-list"></div>
+          </section>
+
+          <div class="preview-actions">
+            <button type="button" id="btn-test-weapon" class="action-btn">TEST WPN</button>
+            <button type="button" id="btn-test-flame" class="action-btn flame-btn">TEST FLAME</button>
+            <button type="button" id="btn-randomize" class="action-btn">RANDOM</button>
+          </div>
+
+          <button type="button" id="btn-enter-arena" class="enter-arena-btn">
+            <span>ENTER BATTLEBOX</span>
+          </button>
+        </aside>
+      </div>
+    </section>
+
+    <!-- Photo Mode Exit Pill -->
+    <button type="button" id="exit-photo-btn" class="exit-photo-btn" hidden>EXIT PHOTO MODE (ESC)</button>
+
+    <!-- ═══════════════════ COMBAT HUD ═══════════════════ -->
+    <section id="hud-screen" class="screen hud-screen" hidden aria-label="Combat Heads-Up Display">
+      <header class="hud-topbar">
+        <!-- P1 Telemetry -->
+        <article class="hud-fighter hud-p1" aria-label="Player 1 Telemetry">
+          <div class="fighter-head">
+            <span class="fighter-tag p1-color">P1</span>
+            <h2 id="hud-p1-name" class="fighter-name">IRON VIPER</h2>
+            <span id="hud-p1-pad" class="pad-mini">KB: WASD</span>
+          </div>
+          <div class="fighter-body-grid">
+            <div id="hud-p1-doll" class="doll-slot"></div>
+            <div class="fighter-meters">
+              <div class="hp-shell">
+                <div id="hud-p1-hp-lag" class="hp-lag"></div>
+                <div id="hud-p1-hp-bar" class="hp-fill p1-hp"></div>
+                <span id="hud-p1-hp-text" class="hp-text">150 / 150</span>
+              </div>
+              <div class="sub-meters">
+                <div class="meter-row">
+                  <span id="hud-p1-wpn-label" class="meter-lbl">SPIN RPM</span>
+                  <div class="meter-track"><div id="hud-p1-wpn-bar" class="meter-fill wpn-fill"></div></div>
+                  <span id="hud-p1-wpn-val" class="meter-val">0%</span>
+                </div>
+                <div class="meter-row" id="hud-p1-util-row">
+                  <span id="hud-p1-util-label" class="meter-lbl">FLAME FUEL</span>
+                  <div class="meter-track"><div id="hud-p1-util-bar" class="meter-fill fuel-fill"></div></div>
+                  <span id="hud-p1-util-val" class="meter-val">100%</span>
+                </div>
+                <div class="meter-row" id="hud-p1-heat-row">
+                  <span class="meter-lbl">HEAT</span>
+                  <div class="meter-track"><div id="hud-p1-heat-bar" class="meter-fill heat-fill"></div></div>
+                  <span id="hud-p1-heat-val" class="meter-val">0%</span>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div id="hud-p1-icons" class="part-icon-strip"></div>
+        </article>
+
+        <!-- Match Core -->
+        <div class="hud-center">
+          <div class="timer-frame">
+            <span id="hud-timer" class="match-timer">03:00</span>
+          </div>
+          <div id="hud-hazard-badge" class="hazard-badge">HAZARDS ARMED</div>
+          <div class="sparks-counter">
+            <span class="sparks-label">SPARKS</span>
+            <span id="hud-sparks" class="sparks-val">0</span>
+            <span id="hud-combo" class="combo-pill" hidden>x2</span>
+          </div>
+          <div class="hud-mini-btns broadcast-hide">
+            <button type="button" id="hud-mute-btn" class="mini-hud-btn">SFX</button>
+            <button type="button" id="hud-split-btn" class="mini-hud-btn" title="Toggle Split Screen">CAM</button>
+            <button type="button" id="hud-crowd-btn" class="mini-hud-btn" title="Party Crowd Control">CROWD</button>
+            <button type="button" id="hud-pause-btn" class="mini-hud-btn">II</button>
+          </div>
+        </div>
+
+        <!-- P2 Telemetry -->
+        <article class="hud-fighter hud-p2" aria-label="Player 2 Telemetry">
+          <div class="fighter-head">
+            <span id="hud-p2-pad" class="pad-mini">AI BOT</span>
+            <h2 id="hud-p2-name" class="fighter-name">SAWBREAKER</h2>
+            <span class="fighter-tag p2-color">P2</span>
+          </div>
+          <div class="fighter-body-grid p2-grid">
+            <div class="fighter-meters">
+              <div class="hp-shell">
+                <div id="hud-p2-hp-lag" class="hp-lag"></div>
+                <div id="hud-p2-hp-bar" class="hp-fill p2-hp"></div>
+                <span id="hud-p2-hp-text" class="hp-text">180 / 180</span>
+              </div>
+              <div class="sub-meters">
+                <div class="meter-row">
+                  <span id="hud-p2-wpn-label" class="meter-lbl">SPIN RPM</span>
+                  <div class="meter-track"><div id="hud-p2-wpn-bar" class="meter-fill wpn-fill"></div></div>
+                  <span id="hud-p2-wpn-val" class="meter-val">0%</span>
+                </div>
+                <div class="meter-row" id="hud-p2-util-row">
+                  <span id="hud-p2-util-label" class="meter-lbl">BOOST</span>
+                  <div class="meter-track"><div id="hud-p2-util-bar" class="meter-fill fuel-fill"></div></div>
+                  <span id="hud-p2-util-val" class="meter-val">100%</span>
+                </div>
+                <div class="meter-row" id="hud-p2-heat-row">
+                  <span class="meter-lbl">HEAT</span>
+                  <div class="meter-track"><div id="hud-p2-heat-bar" class="meter-fill heat-fill"></div></div>
+                  <span id="hud-p2-heat-val" class="meter-val">0%</span>
+                </div>
+              </div>
+            </div>
+            <div id="hud-p2-doll" class="doll-slot"></div>
+          </div>
+          <div id="hud-p2-icons" class="part-icon-strip"></div>
+        </article>
+      </header>
+
+      <!-- Live Minimap / Hazard Radar & Debug Telemetry -->
+      <canvas id="radar-canvas" class="radar-canvas broadcast-hide" width="116" height="116" aria-hidden="true"></canvas>
+      <div id="perf-hud" class="perf-hud" hidden aria-hidden="true"></div>
+      <div id="replay-pill" class="replay-pill" hidden>● INSTANT REPLAY</div>
+
+      <!-- Floating Impact Callouts -->
+      <div id="callout-layer" class="callout-layer" aria-hidden="true"></div>
+      <div id="countdown-banner" class="countdown-banner" hidden aria-live="assertive">3</div>
+      <div id="toast-banner" class="toast-banner" hidden aria-live="polite"></div>
+
+      <!-- Tale of the Tape Intro Overlay -->
+      <section id="tape-overlay" class="tape-overlay" hidden aria-label="Tale of the Tape Comparison">
+        <div class="hazard-bar" aria-hidden="true"></div>
+        <h2 class="tape-heading">TALE OF THE TAPE</h2>
+        <div class="tape-grid">
+          <div id="tape-p1" class="tape-card tape-p1"></div>
+          <div class="tape-vs">VS</div>
+          <div id="tape-p2" class="tape-card tape-p2"></div>
+        </div>
+        <p class="tape-skip">PRESS ANY KEY OR TAP TO SKIP</p>
+      </section>
+
+      <!-- Party Crowd Interference Voting Drawer & Broadcast Banner -->
+      <div id="crowd-banner" class="crowd-banner" hidden aria-live="assertive"></div>
+      <aside id="crowd-panel" class="crowd-panel broadcast-hide" hidden aria-label="Party Crowd Control">
+        <div class="crowd-head"><span>CROWD CONTROL</span><span id="crowd-cd-label">READY — VOTE [1-4]</span></div>
+        <div class="meter-track"><div id="crowd-cd-bar" class="meter-fill wpn-fill" style="--pct:100%"></div></div>
+        <div class="crowd-grid">
+          <button type="button" class="action-btn" data-hazard="vents">[1] FLAME VENTS</button>
+          <button type="button" class="action-btn" data-hazard="pit">[2] DROP PIT</button>
+          <button type="button" class="action-btn" data-hazard="saws">[3] KILLSAWS</button>
+          <button type="button" class="action-btn" data-hazard="hammer">[4] HAMMER DROP</button>
+        </div>
+      </aside>
+
+      <!-- Mobile / Tablet Virtual Touch Overlay -->
+      <div id="touch-controls" class="touch-controls" hidden aria-label="Touch Controls">
+        <div id="touch-stick-base" class="touch-stick-base">
+          <div id="touch-stick-knob" class="touch-stick-knob"></div>
+        </div>
+        <div class="touch-action-pad">
+          <button type="button" id="touch-btn-srimech" class="touch-btn touch-sri">SRIMECH</button>
+          <button type="button" id="touch-btn-flame" class="touch-btn touch-flame">FLAME / BOOST</button>
+          <button type="button" id="touch-btn-weapon" class="touch-btn touch-wpn">WEAPON</button>
+        </div>
+      </div>
+
+      <!-- Dynamic Controls Strip -->
+      <footer class="hud-controls-bar broadcast-hide" aria-label="Controls Reference">
+        <span id="hud-p1-prompt" class="ctrl-prompt p1-prompt">P1: WASD Drive · SPACE Weapon · SHIFT Flame/Boost</span>
+        <span class="ctrl-meta">R Rematch · H TV HUD · F3 Stats · ESC Pause</span>
+        <span id="hud-p2-prompt" class="ctrl-prompt p2-prompt">P2: AI OPPONENT</span>
+      </footer>
+    </section>
+  </main>
+
+  <!-- WebGL Context Lost Banner -->
+  <div id="context-lost-banner" class="context-lost-banner" hidden role="alert">
+    <strong>WEBGL CONTEXT LOST</strong> — Your builds are saved in localStorage.
+    <button type="button" onclick="location.reload()" class="action-btn">RELOAD</button>
+  </div>
+
+  <!-- ═══════════════════ NATIVE MODAL: VICTORY ═══════════════════ -->
+  <dialog id="victory-dialog" class="steel-dialog wide-dialog" aria-labelledby="victory-title">
+    <div class="hazard-bar" aria-hidden="true"></div>
+    <p id="victory-reason" class="dialog-kicker">KO BY DESTRUCTION</p>
+    <h1 id="victory-title" class="victory-title">IRON VIPER WINS</h1>
+    <dl class="victory-stats">
+      <div><dt>TIME</dt><dd id="stat-time">00:00</dd></div>
+      <div><dt>SPARKS</dt><dd id="stat-sparks">0</dd></div>
+      <div><dt>MAX HIT</dt><dd id="stat-maxhit">0</dd></div>
+      <div><dt>FLAME DMG</dt><dd id="stat-flamedmg">0</dd></div>
+      <div><dt>CRITS</dt><dd id="stat-crits">0</dd></div>
+    </dl>
+    <div id="judge-scorecard" class="judge-scorecard"></div>
+    <canvas id="victory-graph-canvas" class="victory-graph" width="460" height="108" aria-label="Match Telemetry Graph"></canvas>
+    <form method="dialog" class="dialog-actions">
+      <button value="rematch" class="enter-arena-btn" autofocus>REMATCH [R]</button>
+      <button value="next" id="victory-next-btn" class="action-btn dialog-sec-btn" hidden>NEXT</button>
+      <button value="replay" id="victory-replay-btn" class="action-btn dialog-sec-btn">KO REPLAY</button>
+      <button value="challenge" id="victory-challenge-btn" class="action-btn dialog-sec-btn">COPY CHALLENGE</button>
+      <button value="garage" class="action-btn dialog-sec-btn">GARAGE</button>
+    </form>
+  </dialog>
+
+  <!-- ═══════════════════ NATIVE MODAL: PHOTO-FRIENDLY PAUSE ═══════════════════ -->
+  <dialog id="pause-dialog" class="steel-dialog corner-dialog" aria-labelledby="pause-title">
+    <div class="hazard-bar" aria-hidden="true"></div>
+    <h1 id="pause-title" class="pause-heading">PAUSED</h1>
+    <p id="pause-disconnect-msg" class="disconnect-msg" hidden></p>
+    <div class="pause-btn-col">
+      <form method="dialog" class="pause-form-col">
+        <button value="resume" class="enter-arena-btn" autofocus>RESUME</button>
+        <button value="restart" class="action-btn dialog-sec-btn">RESTART</button>
+        <button value="settings" class="action-btn dialog-sec-btn">MIXER &amp; CONTROLS</button>
+        <button value="garage" class="action-btn dialog-sec-btn">GARAGE</button>
+      </form>
+      <div class="pause-sub-btns">
+        <button type="button" id="pause-photo-btn" class="mini-tool-btn">PHOTO FREEZE</button>
+        <button type="button" id="pause-snap-btn" class="mini-tool-btn">SAVE PNG</button>
+        <button type="button" id="pause-scrub-btn" class="mini-tool-btn">SCRUB ARENA</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- ═══════════════════ NATIVE MODAL: SHARE / QR BUILD ═══════════════════ -->
+  <dialog id="share-dialog" class="steel-dialog" aria-labelledby="share-title">
+    <div class="hazard-bar" aria-hidden="true"></div>
+    <h1 id="share-title" class="victory-title">SHARE &amp; IMPORT BUILD</h1>
+    <div class="share-layout">
+      <canvas id="share-qr-canvas" width="196" height="196"></canvas>
+      <div class="share-col">
+        <label for="share-code-out" class="mini-label">EXPORT CODE</label>
+        <textarea id="share-code-out" class="share-textarea" readonly rows="3"></textarea>
+        <button type="button" id="share-copy-btn" class="action-btn">COPY CODE</button>
+        <label for="share-code-in" class="mini-label">IMPORT CODE OR URL</label>
+        <textarea id="share-code-in" class="share-textarea" placeholder="Paste CW1-... code here" rows="2"></textarea>
+        <button type="button" id="share-import-btn" class="action-btn flame-btn">IMPORT TO ACTIVE SLOT</button>
+        <p id="share-status" class="mini-label"></p>
+      </div>
+    </div>
+    <form method="dialog" class="dialog-actions"><button value="close" class="action-btn dialog-sec-btn">CLOSE</button></form>
+  </dialog>
+
+  <!-- ═══════════════════ NATIVE MODAL: SETTINGS, MIXER & REMAP ═══════════════════ -->
+  <dialog id="settings-dialog" class="steel-dialog wide-dialog" aria-labelledby="settings-title">
+    <div class="hazard-bar" aria-hidden="true"></div>
+    <h1 id="settings-title" class="victory-title">SETTINGS, MIXER &amp; CONTROLS</h1>
+    <div class="settings-grid">
+      <section class="panel-card">
+        <h2 class="section-heading">AUDIO MIXER</h2>
+        <div class="slider-row"><label for="mix-master">MASTER</label><output id="mix-master-out">78%</output></div>
+        <input id="mix-master" type="range" min="0" max="1" step="0.02" class="steel-slider">
+        <div class="slider-row"><label for="mix-weapons">WEAPONS &amp; IMPACTS</label><output id="mix-weapons-out">85%</output></div>
+        <input id="mix-weapons" type="range" min="0" max="1" step="0.02" class="steel-slider">
+        <div class="slider-row"><label for="mix-flames">FLAMES &amp; HAZARDS</label><output id="mix-flames-out">80%</output></div>
+        <input id="mix-flames" type="range" min="0" max="1" step="0.02" class="steel-slider">
+        <div class="slider-row"><label for="mix-crowd">UI &amp; CROWD</label><output id="mix-crowd-out">70%</output></div>
+        <input id="mix-crowd" type="range" min="0" max="1" step="0.02" class="steel-slider">
+      </section>
+
+      <section class="panel-card">
+        <h2 class="section-heading">GRAPHICS &amp; GAMEPLAY</h2>
+        <label class="field-row"><span>QUALITY</span><select id="set-tier" class="steel-select"><option value="LOW">LOW</option><option value="MEDIUM">MEDIUM</option><option value="HIGH">HIGH</option><option value="ULTRA">ULTRA</option></select></label>
+        <label class="field-row"><span>CAMERA</span><select id="set-split" class="steel-select"><option value="shared">SHARED</option><option value="splitV">SPLIT L/R</option><option value="splitH">SPLIT TOP/BOT</option></select></label>
+        <label class="field-row"><span>PALETTE</span><select id="set-palette" class="steel-select"><option value="standard">STANDARD</option><option value="protanopia">PROTANOPIA</option><option value="deuteranopia">DEUTERANOPIA</option><option value="highContrast">HIGH CONTRAST</option></select></label>
+        <div class="slider-row"><label for="set-analog-curve">ANALOG CURVE</label><output id="set-analog-curve-out">1.45</output></div>
+        <input id="set-analog-curve" type="range" min="1.0" max="2.6" step="0.05" class="steel-slider">
+        <label class="field-row"><span>TOUCH UI</span><select id="set-touch" class="steel-select"><option value="auto">AUTO</option><option value="on">ON</option><option value="off">OFF</option></select></label>
+        <div class="check-grid">
+          <label><input type="checkbox" id="set-drs"> DRS Auto-Scale</label>
+          <label><input type="checkbox" id="set-slowmo"> KO Slow-Mo</label>
+          <label><input type="checkbox" id="set-kb-assist"> KB Steer Assist</label>
+          <label><input type="checkbox" id="set-debug-hud"> Perf Overlay</label>
+          <label><input type="checkbox" id="set-worker"> Rapier Worker</label>
+          <label><input type="checkbox" id="set-announcer"> Announcer Voice</label>
+          <label><input type="checkbox" id="set-lowstim"> Low-Stimulus / Kid</label>
+        </div>
+      </section>
+    </div>
+
+    <section class="panel-card">
+      <h2 class="section-heading">KEY REMAPPING <button type="button" id="remap-reset-btn" class="mini-tool-btn">RESET</button></h2>
+      <div class="settings-grid">
+        <div><h3 class="mini-label p1-color">PLAYER 1</h3><div id="remap-p1" class="remap-grid"></div></div>
+        <div><h3 class="mini-label p2-color">PLAYER 2</h3><div id="remap-p2" class="remap-grid"></div></div>
+      </div>
+    </section>
+    <form method="dialog" class="dialog-actions"><button value="close" class="enter-arena-btn">DONE</button></form>
+  </dialog>
+
+  <!-- ═══════════════════ NATIVE MODAL: TOURNAMENT BRACKET ═══════════════════ -->
+  <dialog id="tourney-dialog" class="steel-dialog wide-dialog" aria-labelledby="tourney-title">
+    <div class="hazard-bar" aria-hidden="true"></div>
+    <h1 id="tourney-title" class="victory-title">TOURNAMENT BRACKET</h1>
+    <p id="tourney-champ" class="dialog-kicker" hidden></p>
+    <div id="tourney-bracket" class="bracket-tree"></div>
+    <div class="dialog-actions">
+      <button type="button" id="tourney-start-btn" class="enter-arena-btn">START NEXT BOUT</button>
+      <form method="dialog"><button value="close" class="action-btn dialog-sec-btn">CLOSE</button></form>
+    </div>
+  </dialog>
+
+  <!-- ═══════════════════ NATIVE MODAL: RECORDS LEADERBOARD ═══════════════════ -->
+  <dialog id="records-dialog" class="steel-dialog wide-dialog" aria-labelledby="records-title">
+    <div class="hazard-bar" aria-hidden="true"></div>
+    <h1 id="records-title" class="victory-title">HALL OF CLANK</h1>
+    <table class="records-table">
+      <thead><tr><th>BOT</th><th>W</th><th>L</th><th>KO</th><th>SPARKS</th><th>FASTEST</th></tr></thead>
+      <tbody id="records-tbody"></tbody>
+    </table>
+    <ul id="records-recent" class="recent-list"></ul>
+    <div class="dialog-actions">
+      <button type="button" id="records-clear-btn" class="action-btn dialog-sec-btn">CLEAR HISTORY</button>
+      <form method="dialog"><button value="close" class="enter-arena-btn">CLOSE</button></form>
+    </div>
+  </dialog>
+
+  <!-- ═══════════════════ COMBAT / REPLAY PHOTO MODE BAR ═══════════════════ -->
+  <div id="photo-bar" class="photo-bar" hidden aria-label="Photo Mode Controls">
+    <span class="mini-label">SPARKS FROZEN · DRAG TO ORBIT</span>
+    <label class="photo-dof-wrap" for="photo-dof-slider">
+      <span>DoF</span>
+      <input id="photo-dof-slider" type="range" min="0" max="1.2" step="0.05" value="0.55" class="steel-slider">
+    </label>
+    <button type="button" id="photo-save-png-btn" class="enter-arena-btn" style="padding:7px 14px;font-size:0.78rem">SAVE PNG</button>
+    <button type="button" id="photo-exit-btn" class="action-btn">EXIT PHOTO MODE</button>
+  </div>
+
+  <!-- ═══════════════════ NATIVE MODAL: PIT CREW REPAIRS ═══════════════════ -->
+  <dialog id="pitcrew-dialog" class="steel-dialog wide-dialog" aria-labelledby="pitcrew-title">
+    <div class="hazard-bar" aria-hidden="true"></div>
+    <p id="pitcrew-kicker" class="dialog-kicker">ROUND OVER — 15s PIT STOP</p>
+    <h1 id="pitcrew-title" class="victory-title">PIT CREW REPAIRS</h1>
+    <div class="pitcrew-timer-row">
+      <span>TIME REMAINING:</span>
+      <strong id="pitcrew-countdown">15s</strong>
+    </div>
+    <div class="pitcrew-grid">
+      <section class="panel-card" id="pitcrew-p1"></section>
+      <section class="panel-card" id="pitcrew-p2"></section>
+    </div>
+    <div class="dialog-actions">
+      <button type="button" id="pitcrew-ready-btn" class="enter-arena-btn">DEPLOY NEXT ROUND</button>
+    </div>
+  </dialog>
+
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

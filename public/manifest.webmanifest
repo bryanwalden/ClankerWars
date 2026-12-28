@@ -1,0 +1,17 @@
+{
+  "name": "CLANKER WARS — 3D Robot Combat",
+  "short_name": "CLANKER WARS",
+  "description": "Modular 3D BattleBox robot combat with WebGL2 bloom sparks, roaring flames, local multiplayer, and full bot customization.",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#07090d",
+  "theme_color": "#ff9c1a",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
