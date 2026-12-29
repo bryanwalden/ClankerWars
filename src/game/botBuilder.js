@@ -1,5 +1,11 @@
 import * as THREE from 'three';
-import { createWeatheredMetalTextures, createBotDecalTexture } from '../engine/textures.js';
+import {
+  createWeatheredMetalTextures,
+  createDarkFrameTextures,
+  createMachinedSteelTextures,
+  createTireTreadTextures,
+  createBotDecalTexture,
+} from '../engine/textures.js';
 import { computeBotStats } from '../config/parts.js';
 
 function createWedgeGeometry(width, height, length) {
@@ -84,6 +90,10 @@ export function buildBotVisuals(config, { playerTag = 'p1', maxAnisotropy = 4, s
   const root = new THREE.Group();
   const stats = computeBotStats(config);
   const weathered = createWeatheredMetalTextures(config.weathering ?? 30, maxAnisotropy);
+  const darkFrame = createDarkFrameTextures(maxAnisotropy);
+  const machined = createMachinedSteelTextures(maxAnisotropy);
+  const ws = config.wheelStyle || 'foamFilled';
+  const tireTex = createTireTreadTextures(ws, maxAnisotropy);
   const wNorm = (config.weathering ?? 30) / 100;
   const thick = config.armorThickness || { front: 5, side: 5, rear: 5 };
   const sideScale = 1.0 + (thick.side - 5) * 0.025;
@@ -93,38 +103,65 @@ export function buildBotVisuals(config, { playerTag = 'p1', maxAnisotropy = 4, s
   const armorMat = new THREE.MeshStandardMaterial({
     color: new THREE.Color(config.chassisColor || '#76808c'),
     map: weathered.map,
-    bumpMap: weathered.bumpMap,
-    bumpScale: 0.03 + wNorm * 0.03,
+    normalMap: weathered.normalMap,
+    normalScale: new THREE.Vector2(0.95, 0.95),
     roughnessMap: weathered.roughnessMap,
-    metalness: 0.76 - wNorm * 0.16,
-    roughness: 0.40 + wNorm * 0.34,
+    metalnessMap: weathered.metalnessMap,
+    metalness: 0.92,
+    roughness: 0.95,
   });
 
   const accentMat = new THREE.MeshStandardMaterial({
     color: new THREE.Color(config.accentColor || '#d99a18'),
     map: weathered.map,
+    normalMap: weathered.normalMap,
+    normalScale: new THREE.Vector2(0.8, 0.8),
     roughnessMap: weathered.roughnessMap,
-    metalness: 0.62,
-    roughness: 0.38 + wNorm * 0.28,
+    metalnessMap: weathered.metalnessMap,
+    metalness: 0.85,
+    roughness: 0.90,
   });
 
-  const darkSteelMat = new THREE.MeshStandardMaterial({ color: '#1b1f26', roughness: 0.56, metalness: 0.84 });
-  const brightSteelMat = new THREE.MeshStandardMaterial({ color: '#78828f', roughness: 0.44, metalness: 0.86 });
+  const darkSteelMat = new THREE.MeshStandardMaterial({
+    color: '#ffffff',
+    map: darkFrame.map,
+    normalMap: darkFrame.normalMap,
+    normalScale: new THREE.Vector2(0.85, 0.85),
+    roughnessMap: darkFrame.roughnessMap,
+    roughness: 0.88,
+    metalness: 0.84,
+  });
+  const brightSteelMat = new THREE.MeshStandardMaterial({
+    color: '#c8d2df',
+    map: machined.map,
+    normalMap: machined.normalMap,
+    normalScale: new THREE.Vector2(0.7, 0.7),
+    roughnessMap: machined.roughnessMap,
+    roughness: 0.78,
+    metalness: 0.92,
+  });
 
-  // Wheel tire appearance varies by wheelStyle
-  const ws = config.wheelStyle || 'foamFilled';
+  // Wheel/tread appearance varies by wheelStyle
   const tireMat = new THREE.MeshStandardMaterial({
-    color: ws === 'steelCleat' ? '#626c7a' : ws === 'omniWheel' ? '#242c38' : ws === 'softRubber' ? '#121417' : '#1f2329',
-    roughness: ws === 'steelCleat' ? 0.38 : 0.92,
-    metalness: ws === 'steelCleat' ? 0.88 : 0.1,
+    color: ws === 'omniWheel' ? '#c8d6ea' : '#e6ebf2',
+    map: tireTex.map,
+    normalMap: tireTex.normalMap,
+    normalScale: new THREE.Vector2(1.25, 1.25),
+    roughnessMap: tireTex.roughnessMap,
+    roughness: ws === 'steelCleat' ? 0.72 : 0.96,
+    metalness: ws === 'steelCleat' ? 0.85 : 0.08,
   });
 
   const weaponGlowMat = new THREE.MeshStandardMaterial({
     color: new THREE.Color(config.accentColor || '#d99a18'),
+    map: machined.map,
+    normalMap: machined.normalMap,
+    normalScale: new THREE.Vector2(0.75, 0.75),
+    roughnessMap: machined.roughnessMap,
     emissive: new THREE.Color('#ff5510'),
     emissiveIntensity: 0.04,
-    roughness: 0.28,
-    metalness: 0.88,
+    roughness: 0.74,
+    metalness: 0.90,
   });
 
   const idColor = playerTag === 'p1' ? '#24d6ff' : '#ff2e54';

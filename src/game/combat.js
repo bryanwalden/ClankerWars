@@ -957,9 +957,9 @@ export class CombatEngine {
       }
 
       // Gyroscopic torque resists sharp turns & tilts chassis on vertical discs
-      const gyroResist = stats.weapon.type === 'spinner' ? 1.0 - bot.weaponCharge * stats.gyroMul * 0.25 : 1.0;
+      const gyroResist = stats.weapon.type === 'spinner' ? 1.0 - bot.weaponCharge * stats.gyroMul * 0.14 : 1.0;
       const targetYaw = -steerCmd * steerSign * stats.turnRate * gyroResist + wobble * 0.35;
-      body.angularVelocity.y += (targetYaw - body.angularVelocity.y) * Math.min(1, dt * 15.0);
+      body.angularVelocity.y += (targetYaw - body.angularVelocity.y) * Math.min(1, dt * 24.0);
       if (stats.gyroMul > 0.4 && Math.abs(input.steer) > 0.25 && bot.weaponCharge > 0.5) {
         body.angularVelocity.z += input.steer * bot.weaponCharge * stats.gyroMul * dt * 2.1;
       }

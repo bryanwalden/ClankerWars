@@ -6,6 +6,9 @@ const crackedGlassCache = new Map();
 let hazardStripeCache = null;
 let wallGlassCache = null;
 let rustedWallCache = null;
+let darkFrameCache = null;
+let machinedSteelCache = null;
+const tireTreadCache = new Map();
 let fireSpriteCache = null;
 let smokeSpriteCache = null;
 let arenaAtlasCache = null;
@@ -308,13 +311,295 @@ export function createHazardStripeTexture(maxAnisotropy = 4) {
   return hazardStripeCache;
 }
 
+function heightCanvasToNormalMap(heightCanvas, strength = 2.4, { repeatX = 1, repeatY = 1, maxAnisotropy = 4 } = {}) {
+  const w = heightCanvas.width;
+  const h = heightCanvas.height;
+  const srcCtx = heightCanvas.getContext('2d');
+  const srcData = srcCtx.getImageData(0, 0, w, h).data;
+
+  const outCanvas = makeCanvas(w, h);
+  const outCtx = outCanvas.getContext('2d');
+  const outImg = outCtx.createImageData(w, h);
+  const dst = outImg.data;
+
+  const sample = (x, y) => {
+    const wx = ((x % w) + w) % w;
+    const wy = ((y % h) + h) % h;
+    return srcData[(wy * w + wx) * 4] / 255;
+  };
+
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      // Wrapping Sobel kernel
+      const tl = sample(x - 1, y - 1);
+      const t = sample(x, y - 1);
+      const tr = sample(x + 1, y - 1);
+      const l = sample(x - 1, y);
+      const r = sample(x + 1, y);
+      const bl = sample(x - 1, y + 1);
+      const b = sample(x, y + 1);
+      const br = sample(x + 1, y + 1);
+
+      const dx = (tr + 2 * r + br) - (tl + 2 * l + bl);
+      const dy = (bl + 2 * b + br) - (tl + 2 * t + tr);
+
+      const nx = -dx * strength;
+      const ny = -dy * strength;
+      const nz = 1.0;
+      const invLen = 1.0 / (Math.hypot(nx, ny, nz) || 1.0);
+
+      const idx = (y * w + x) * 4;
+      dst[idx] = Math.round((nx * invLen * 0.5 + 0.5) * 255);
+      dst[idx + 1] = Math.round((ny * invLen * 0.5 + 0.5) * 255);
+      dst[idx + 2] = Math.round((nz * invLen * 0.5 + 0.5) * 255);
+      dst[idx + 3] = 255;
+    }
+  }
+  outCtx.putImageData(outImg, 0, 0);
+  return configureTexture(outCanvas, { color: false, repeatX, repeatY, maxAnisotropy });
+}
+
 export function createWeatheredMetalTextures(weatheringLevel = 30, maxAnisotropy = 4) {
   const bucket = Math.max(0, Math.min(100, Math.round(weatheringLevel / 10) * 10));
   if (weatheredCache.has(bucket)) return weatheredCache.get(bucket);
 
   const wFactor = bucket / 100;
-  const size = 256;
+  const size = 512;
   const rng = mulberry32(9000 + bucket * 31);
+
+  const colorCanvas = makeCanvas(size, size);
+  const bumpCanvas = makeCanvas(size, size);
+  const roughCanvas = makeCanvas(size, size);
+  const metalCanvas = makeCanvas(size, size);
+
+  const cCtx = colorCanvas.getContext('2d');
+  const bCtx = bumpCanvas.getContext('2d');
+  const rCtx = roughCanvas.getContext('2d');
+  const mCtx = metalCanvas.getContext('2d');
+
+  // Base rolled steel plate
+  cCtx.fillStyle = '#aeb6c0';
+  cCtx.fillRect(0, 0, size, size);
+  bCtx.fillStyle = '#808080';
+  bCtx.fillRect(0, 0, size, size);
+  const baseRough = Math.round(115 + wFactor * 55);
+  rCtx.fillStyle = `rgb(${baseRough},${baseRough},${baseRough})`;
+  rCtx.fillRect(0, 0, size, size);
+  const baseMetal = Math.round(192 - wFactor * 26);
+  mCtx.fillStyle = `rgb(${baseMetal},${baseMetal},${baseMetal})`;
+  mCtx.fillRect(0, 0, size, size);
+
+  // Subtle mottled mill-scale grain
+  for (let i = 0; i < 420; i++) {
+    const gx = rng() * size;
+    const gy = rng() * size;
+    const gr = 6 + rng() * 24;
+    const v = rng() > 0.5 ? 255 : 0;
+    const g = cCtx.createRadialGradient(gx, gy, 1, gx, gy, gr);
+    g.addColorStop(0, `rgba(${v},${v},${v},${0.035 + rng() * 0.04})`);
+    g.addColorStop(1, 'rgba(0,0,0,0)');
+    cCtx.fillStyle = g;
+    cCtx.beginPath(); cCtx.arc(gx, gy, gr, 0, Math.PI * 2); cCtx.fill();
+
+    const rv = Math.round(baseRough + (rng() - 0.5) * 34);
+    rCtx.fillStyle = `rgba(${rv},${rv},${rv},0.28)`;
+    rCtx.beginPath(); rCtx.arc(gx, gy, gr * 0.85, 0, Math.PI * 2); rCtx.fill();
+  }
+
+  // Fine directional steel brushing
+  for (let i = 0; i < 420; i++) {
+    const y = rng() * size;
+    const x1 = rng() * size;
+    const len = 40 + rng() * 220;
+    const bright = rng() > 0.5;
+    cCtx.strokeStyle = bright ? 'rgba(240,246,255,0.08)' : 'rgba(55,62,72,0.09)';
+    cCtx.lineWidth = 0.8 + rng() * 0.8;
+    cCtx.beginPath(); cCtx.moveTo(x1, y); cCtx.lineTo(x1 + len, y); cCtx.stroke();
+    bCtx.strokeStyle = bright ? 'rgba(155,155,155,0.22)' : 'rgba(105,105,105,0.22)';
+    bCtx.lineWidth = 1;
+    bCtx.beginPath(); bCtx.moveTo(x1, y); bCtx.lineTo(x1 + len, y); bCtx.stroke();
+  }
+
+  // Multi-panel AR500 armor plate divisions with beveled seams, AO grime, edge wear & TIG welds
+  const panels = [
+    [4, 4, size - 8, size - 8],
+    [4, 4, 250, 250],
+    [258, 4, 250, 250],
+    [4, 258, 250, 250],
+    [258, 258, 250, 250],
+  ];
+  for (const [px, py, pw, ph] of panels) {
+    // Soft AO crevice shadow around plate border
+    cCtx.strokeStyle = 'rgba(14,17,22,0.42)';
+    cCtx.lineWidth = 12;
+    cCtx.strokeRect(px, py, pw, ph);
+
+    // Paint chipping / bare-steel edge wear along bevel
+    for (let i = 0; i < 24; i++) {
+      const horiz = rng() > 0.5;
+      const sx = horiz ? px + rng() * pw : (rng() > 0.5 ? px : px + pw);
+      const sy = horiz ? (rng() > 0.5 ? py : py + ph) : py + rng() * ph;
+      const w = horiz ? 8 + rng() * 34 : 3 + rng() * 6;
+      const h = horiz ? 3 + rng() * 6 : 8 + rng() * 34;
+      cCtx.fillStyle = `rgba(220,228,238,${0.18 + wFactor * 0.25})`;
+      cCtx.fillRect(sx - w * 0.5, sy - h * 0.5, w, h);
+      rCtx.fillStyle = 'rgb(58,58,58)';
+      rCtx.fillRect(sx - w * 0.5, sy - h * 0.5, w, h);
+      mCtx.fillStyle = 'rgb(245,245,245)';
+      mCtx.fillRect(sx - w * 0.5, sy - h * 0.5, w, h);
+    }
+
+    // Crisp recessed seam & bevel highlight
+    cCtx.strokeStyle = 'rgba(18,22,28,0.72)';
+    cCtx.lineWidth = 3;
+    cCtx.strokeRect(px, py, pw, ph);
+    cCtx.strokeStyle = 'rgba(235,242,250,0.22)';
+    cCtx.lineWidth = 1.5;
+    cCtx.strokeRect(px + 2.5, py + 2.5, pw - 5, ph - 5);
+
+    bCtx.strokeStyle = '#262626';
+    bCtx.lineWidth = 4;
+    bCtx.strokeRect(px, py, pw, ph);
+    bCtx.strokeStyle = '#b4b4b4';
+    bCtx.lineWidth = 1.6;
+    bCtx.strokeRect(px + 3, py + 3, pw - 6, ph - 6);
+  }
+
+  // Rippled TIG weld beads along inner cross joins
+  const drawWeld = (x1, y1, x2, y2) => {
+    const steps = 38;
+    for (let i = 0; i <= steps; i++) {
+      const t = i / steps;
+      const wx = x1 + (x2 - x1) * t;
+      const wy = y1 + (y2 - y1) * t;
+      cCtx.fillStyle = i % 2 === 0 ? 'rgba(72,78,88,0.7)' : 'rgba(150,158,170,0.65)';
+      cCtx.beginPath(); cCtx.arc(wx, wy, 3.6, 0, Math.PI * 2); cCtx.fill();
+      bCtx.fillStyle = i % 2 === 0 ? '#a8a8a8' : '#e6e6e6';
+      bCtx.beginPath(); bCtx.arc(wx, wy, 3.8, 0, Math.PI * 2); bCtx.fill();
+      rCtx.fillStyle = 'rgb(75,75,75)';
+      rCtx.beginPath(); rCtx.arc(wx, wy, 3.8, 0, Math.PI * 2); rCtx.fill();
+    }
+  };
+  drawWeld(256, 16, 256, 240);
+  drawWeld(256, 272, 256, 496);
+  drawWeld(16, 256, 240, 256);
+  drawWeld(272, 256, 496, 256);
+
+  // Detailed hex bolts / recessed rivet heads around panel perimeters
+  const boltCoords = [];
+  for (const offset of [28, 92, 164, 228, 284, 348, 420, 484]) {
+    boltCoords.push([offset, 20], [offset, 492], [20, offset], [492, offset]);
+    boltCoords.push([offset, 240], [offset, 272], [240, offset], [272, offset]);
+  }
+  for (const [bx, by] of boltCoords) {
+    // Dark socket collar + AO halo
+    cCtx.fillStyle = 'rgba(15,18,22,0.58)';
+    cCtx.beginPath(); cCtx.arc(bx, by, 7.2, 0, Math.PI * 2); cCtx.fill();
+    bCtx.fillStyle = '#323232';
+    bCtx.beginPath(); bCtx.arc(bx, by, 7.4, 0, Math.PI * 2); bCtx.fill();
+    // Raised machined hex head
+    cCtx.fillStyle = '#9aa4b2';
+    cCtx.beginPath();
+    for (let s = 0; s < 6; s++) {
+      const a = (s / 6) * Math.PI * 2;
+      const hx = bx + Math.cos(a) * 5.0;
+      const hy = by + Math.sin(a) * 5.0;
+      if (s === 0) cCtx.moveTo(hx, hy); else cCtx.lineTo(hx, hy);
+    }
+    cCtx.closePath(); cCtx.fill();
+    bCtx.fillStyle = '#f2f2f2';
+    bCtx.beginPath(); bCtx.arc(bx, by, 5.2, 0, Math.PI * 2); bCtx.fill();
+    // Center Allen recess
+    cCtx.fillStyle = 'rgba(18,20,26,0.75)';
+    cCtx.beginPath(); cCtx.arc(bx, by, 1.9, 0, Math.PI * 2); cCtx.fill();
+    bCtx.fillStyle = '#484848';
+    bCtx.beginPath(); bCtx.arc(bx, by, 2.0, 0, Math.PI * 2); bCtx.fill();
+    rCtx.fillStyle = 'rgb(64,64,64)';
+    rCtx.beginPath(); rCtx.arc(bx, by, 5.2, 0, Math.PI * 2); rCtx.fill();
+    mCtx.fillStyle = 'rgb(245,245,245)';
+    mCtx.beginPath(); mCtx.arc(bx, by, 5.2, 0, Math.PI * 2); mCtx.fill();
+
+    // Subtle rust/oil streak weeping from bolts at higher weathering
+    if (wFactor > 0.15 && rng() < 0.25 + wFactor * 0.4) {
+      const sh = 14 + rng() * 38;
+      const sg = cCtx.createLinearGradient(bx, by, bx, by + sh);
+      sg.addColorStop(0, rng() < 0.5 ? `rgba(98,48,22,${0.22 + wFactor * 0.25})` : `rgba(18,18,22,${0.22 + wFactor * 0.25})`);
+      sg.addColorStop(1, 'rgba(0,0,0,0)');
+      cCtx.fillStyle = sg;
+      cCtx.fillRect(bx - 3, by + 3, 6, sh);
+    }
+  }
+
+  // Carbon scorch blooms & rust patches scaled by weathering
+  for (let i = 0; i < Math.floor(8 + wFactor * 42); i++) {
+    const x = rng() * size;
+    const y = rng() * size;
+    const r = 18 + rng() * 78;
+    const isRust = rng() < 0.38;
+    const grad = cCtx.createRadialGradient(x, y, 2, x, y, r);
+    grad.addColorStop(0, isRust ? `rgba(108,52,24,${0.20 + wFactor * 0.26})` : `rgba(16,15,18,${0.24 + wFactor * 0.34})`);
+    grad.addColorStop(1, 'rgba(0,0,0,0)');
+    cCtx.fillStyle = grad;
+    cCtx.beginPath(); cCtx.arc(x, y, r, 0, Math.PI * 2); cCtx.fill();
+
+    const rv = isRust ? 225 : 195;
+    const rg = rCtx.createRadialGradient(x, y, 2, x, y, r);
+    rg.addColorStop(0, `rgba(${rv},${rv},${rv},${0.25 + wFactor * 0.3})`);
+    rg.addColorStop(1, 'rgba(0,0,0,0)');
+    rCtx.fillStyle = rg;
+    rCtx.beginPath(); rCtx.arc(x, y, r, 0, Math.PI * 2); rCtx.fill();
+
+    const mv = isRust ? 70 : 120;
+    const mg = mCtx.createRadialGradient(x, y, 2, x, y, r);
+    mg.addColorStop(0, `rgba(${mv},${mv},${mv},${0.22 + wFactor * 0.28})`);
+    mg.addColorStop(1, 'rgba(0,0,0,0)');
+    mCtx.fillStyle = mg;
+    mCtx.beginPath(); mCtx.arc(x, y, r, 0, Math.PI * 2); mCtx.fill();
+  }
+
+  // Deep angled blade gouges & bare-steel battle scratches
+  for (let i = 0; i < Math.floor(14 + wFactor * 95); i++) {
+    const x = rng() * size;
+    const y = rng() * size;
+    const a = rng() * Math.PI * 2;
+    const l = 14 + rng() * 96;
+    const x2 = x + Math.cos(a) * l;
+    const y2 = y + Math.sin(a) * l;
+    const deep = rng() < 0.32;
+    if (deep) {
+      cCtx.strokeStyle = 'rgba(20,22,26,0.58)';
+      cCtx.lineWidth = 2.6 + rng() * 1.6;
+      cCtx.beginPath(); cCtx.moveTo(x, y + 1.2); cCtx.lineTo(x2, y2 + 1.2); cCtx.stroke();
+      bCtx.strokeStyle = '#1f1f1f';
+      bCtx.lineWidth = 3.2;
+      bCtx.beginPath(); bCtx.moveTo(x, y); bCtx.lineTo(x2, y2); bCtx.stroke();
+    }
+    cCtx.strokeStyle = `rgba(232,240,250,${0.26 + wFactor * 0.42})`;
+    cCtx.lineWidth = 0.8 + rng() * 1.5;
+    cCtx.beginPath(); cCtx.moveTo(x, y); cCtx.lineTo(x2, y2); cCtx.stroke();
+    rCtx.strokeStyle = 'rgb(44,44,44)';
+    rCtx.lineWidth = 2.0;
+    rCtx.beginPath(); rCtx.moveTo(x, y); rCtx.lineTo(x2, y2); rCtx.stroke();
+    mCtx.strokeStyle = 'rgb(250,250,250)';
+    mCtx.lineWidth = 2.0;
+    mCtx.beginPath(); mCtx.moveTo(x, y); mCtx.lineTo(x2, y2); mCtx.stroke();
+  }
+
+  const bundle = {
+    map: configureTexture(colorCanvas, { color: true, maxAnisotropy }),
+    normalMap: heightCanvasToNormalMap(bumpCanvas, 2.6, { maxAnisotropy }),
+    bumpMap: configureTexture(bumpCanvas, { maxAnisotropy }),
+    roughnessMap: configureTexture(roughCanvas, { maxAnisotropy }),
+    metalnessMap: configureTexture(metalCanvas, { maxAnisotropy }),
+  };
+  weatheredCache.set(bucket, bundle);
+  return bundle;
+}
+
+export function createDarkFrameTextures(maxAnisotropy = 4) {
+  if (darkFrameCache) return darkFrameCache;
+  const size = 512;
+  const rng = mulberry32(4117);
   const colorCanvas = makeCanvas(size, size);
   const bumpCanvas = makeCanvas(size, size);
   const roughCanvas = makeCanvas(size, size);
@@ -322,81 +607,260 @@ export function createWeatheredMetalTextures(weatheringLevel = 30, maxAnisotropy
   const bCtx = bumpCanvas.getContext('2d');
   const rCtx = roughCanvas.getContext('2d');
 
-  cCtx.fillStyle = '#bcc4ce';
+  cCtx.fillStyle = '#232933';
   cCtx.fillRect(0, 0, size, size);
   bCtx.fillStyle = '#808080';
   bCtx.fillRect(0, 0, size, size);
-  const baseRough = Math.round(92 + wFactor * 64);
-  rCtx.fillStyle = `rgb(${baseRough},${baseRough},${baseRough})`;
+  rCtx.fillStyle = '#929292';
   rCtx.fillRect(0, 0, size, size);
 
-  for (let i = 0; i < 160; i++) {
+  // Forged/cast micro-grain noise
+  for (let i = 0; i < 650; i++) {
+    const x = rng() * size;
     const y = rng() * size;
-    cCtx.strokeStyle = rng() > 0.5 ? 'rgba(255,255,255,0.09)' : 'rgba(90,98,110,0.09)';
-    cCtx.beginPath();
-    cCtx.moveTo(0, y);
-    cCtx.lineTo(size, y);
-    cCtx.stroke();
+    const r = 3 + rng() * 14;
+    const bright = rng() > 0.5;
+    cCtx.fillStyle = bright ? 'rgba(92,102,118,0.08)' : 'rgba(8,10,14,0.12)';
+    cCtx.beginPath(); cCtx.arc(x, y, r, 0, Math.PI * 2); cCtx.fill();
+    bCtx.fillStyle = bright ? 'rgba(155,155,155,0.2)' : 'rgba(105,105,105,0.2)';
+    bCtx.beginPath(); bCtx.arc(x, y, r * 0.7, 0, Math.PI * 2); bCtx.fill();
+    rCtx.fillStyle = bright ? 'rgba(180,180,180,0.22)' : 'rgba(95,95,95,0.22)';
+    rCtx.beginPath(); rCtx.arc(x, y, r, 0, Math.PI * 2); rCtx.fill();
   }
-  cCtx.strokeStyle = 'rgba(20,24,30,0.48)';
-  cCtx.lineWidth = 3;
-  cCtx.strokeRect(2, 2, size - 4, size - 4);
-  bCtx.strokeStyle = '#404040';
-  bCtx.lineWidth = 3;
-  bCtx.strokeRect(2, 2, size - 4, size - 4);
 
-  for (const p of [16, 64, 128, 192, 240]) {
-    for (const [rx, ry] of [[p, 12], [p, size - 12], [12, p], [size - 12, p]]) {
-      cCtx.fillStyle = 'rgba(60,65,72,0.4)';
-      cCtx.beginPath();
-      cCtx.arc(rx, ry, 2.4, 0, Math.PI * 2);
-      cCtx.fill();
-      bCtx.fillStyle = '#d2d2d2';
-      bCtx.beginPath();
-      bCtx.arc(rx, ry, 2.6, 0, Math.PI * 2);
-      bCtx.fill();
+  // Structural ribs & recessed channels
+  for (let y = 32; y < size; y += 64) {
+    cCtx.fillStyle = 'rgba(10,12,16,0.45)';
+    cCtx.fillRect(0, y, size, 8);
+    cCtx.fillStyle = 'rgba(110,122,140,0.18)';
+    cCtx.fillRect(0, y + 8, size, 3);
+    bCtx.fillStyle = '#383838';
+    bCtx.fillRect(0, y, size, 8);
+    bCtx.fillStyle = '#bdbdbd';
+    bCtx.fillRect(0, y + 8, size, 4);
+  }
+
+  // Countersunk fastener holes
+  for (let y = 16; y < size; y += 64) {
+    for (let x = 32; x < size; x += 64) {
+      cCtx.fillStyle = 'rgba(8,10,14,0.65)';
+      cCtx.beginPath(); cCtx.arc(x, y, 5.5, 0, Math.PI * 2); cCtx.fill();
+      bCtx.fillStyle = '#262626';
+      bCtx.beginPath(); bCtx.arc(x, y, 6.0, 0, Math.PI * 2); bCtx.fill();
+      cCtx.fillStyle = '#4e5868';
+      cCtx.beginPath(); cCtx.arc(x, y, 3.2, 0, Math.PI * 2); cCtx.fill();
+      bCtx.fillStyle = '#c8c8c8';
+      bCtx.beginPath(); bCtx.arc(x, y, 3.2, 0, Math.PI * 2); bCtx.fill();
     }
   }
 
-  for (let i = 0; i < Math.floor(wFactor * 36); i++) {
-    const x = rng() * size;
-    const y = rng() * size;
-    const r = 12 + rng() * 44;
-    const isRust = rng() < 0.35;
-    const grad = cCtx.createRadialGradient(x, y, 2, x, y, r);
-    grad.addColorStop(0, isRust ? `rgba(118,62,32,${0.24 + wFactor * 0.25})` : `rgba(26,26,30,${0.22 + wFactor * 0.3})`);
-    grad.addColorStop(1, 'rgba(0,0,0,0)');
-    cCtx.fillStyle = grad;
-    cCtx.beginPath();
-    cCtx.arc(x, y, r, 0, Math.PI * 2);
-    cCtx.fill();
-  }
-
-  for (let i = 0; i < Math.floor(8 + wFactor * 75); i++) {
+  // Subtle edge scuffs
+  for (let i = 0; i < 65; i++) {
     const x = rng() * size;
     const y = rng() * size;
     const a = rng() * Math.PI * 2;
-    const l = 8 + rng() * 52;
-    cCtx.strokeStyle = `rgba(250,252,255,${0.28 + wFactor * 0.45})`;
-    cCtx.lineWidth = 0.8 + rng() * 1.4;
+    const l = 12 + rng() * 48;
+    cCtx.strokeStyle = 'rgba(145,158,176,0.22)';
+    cCtx.lineWidth = 1.1;
+    cCtx.beginPath(); cCtx.moveTo(x, y); cCtx.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); cCtx.stroke();
+    rCtx.strokeStyle = 'rgb(60,60,60)';
+    rCtx.lineWidth = 1.5;
+    rCtx.beginPath(); rCtx.moveTo(x, y); rCtx.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); rCtx.stroke();
+  }
+
+  darkFrameCache = {
+    map: configureTexture(colorCanvas, { color: true, repeatX: 2, repeatY: 2, maxAnisotropy }),
+    normalMap: heightCanvasToNormalMap(bumpCanvas, 2.2, { repeatX: 2, repeatY: 2, maxAnisotropy }),
+    roughnessMap: configureTexture(roughCanvas, { repeatX: 2, repeatY: 2, maxAnisotropy }),
+  };
+  return darkFrameCache;
+}
+
+export function createMachinedSteelTextures(maxAnisotropy = 4) {
+  if (machinedSteelCache) return machinedSteelCache;
+  const size = 512;
+  const rng = mulberry32(5189);
+  const colorCanvas = makeCanvas(size, size);
+  const bumpCanvas = makeCanvas(size, size);
+  const roughCanvas = makeCanvas(size, size);
+  const cCtx = colorCanvas.getContext('2d');
+  const bCtx = bumpCanvas.getContext('2d');
+  const rCtx = roughCanvas.getContext('2d');
+
+  cCtx.fillStyle = '#9ba5b3';
+  cCtx.fillRect(0, 0, size, size);
+  bCtx.fillStyle = '#808080';
+  bCtx.fillRect(0, 0, size, size);
+  rCtx.fillStyle = '#626262';
+  rCtx.fillRect(0, 0, size, size);
+
+  // Dense parallel CNC grinding / lathe striations
+  for (let y = 0; y < size; y += 2) {
+    const shade = (rng() - 0.5) * 32;
+    cCtx.strokeStyle = shade > 0 ? `rgba(235,242,252,${shade / 160})` : `rgba(38,44,54,${-shade / 150})`;
+    cCtx.lineWidth = 1.1;
+    cCtx.beginPath(); cCtx.moveTo(0, y); cCtx.lineTo(size, y); cCtx.stroke();
+
+    const bv = Math.round(128 + shade * 1.4);
+    bCtx.strokeStyle = `rgb(${bv},${bv},${bv})`;
+    bCtx.lineWidth = 1.1;
+    bCtx.beginPath(); bCtx.moveTo(0, y); bCtx.lineTo(size, y); bCtx.stroke();
+
+    const rv = Math.round(96 + shade * 0.8);
+    rCtx.strokeStyle = `rgb(${rv},${rv},${rv})`;
+    rCtx.lineWidth = 1.1;
+    rCtx.beginPath(); rCtx.moveTo(0, y); rCtx.lineTo(size, y); rCtx.stroke();
+  }
+
+  // Subtle heat-tempered straw/blue sheen streaks
+  for (let i = 0; i < 6; i++) {
+    const gy = rng() * size;
+    const h = 24 + rng() * 48;
+    const g = cCtx.createLinearGradient(0, gy - h, 0, gy + h);
+    const col = i % 2 === 0 ? 'rgba(196,158,92,0.12)' : 'rgba(92,130,185,0.10)';
+    g.addColorStop(0, 'rgba(0,0,0,0)');
+    g.addColorStop(0.5, col);
+    g.addColorStop(1, 'rgba(0,0,0,0)');
+    cCtx.fillStyle = g;
+    cCtx.fillRect(0, gy - h, size, h * 2);
+  }
+
+  // Sharp contact wear scratches
+  for (let i = 0; i < 95; i++) {
+    const x = rng() * size;
+    const y = rng() * size;
+    const a = (rng() - 0.5) * 0.65;
+    const l = 25 + rng() * 140;
+    cCtx.strokeStyle = 'rgba(248,252,255,0.38)';
+    cCtx.lineWidth = 0.7 + rng() * 1.1;
+    cCtx.beginPath(); cCtx.moveTo(x, y); cCtx.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); cCtx.stroke();
+    bCtx.strokeStyle = '#4a4a4a';
+    bCtx.lineWidth = 1.2;
+    bCtx.beginPath(); bCtx.moveTo(x, y); bCtx.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); bCtx.stroke();
+    rCtx.strokeStyle = '#2e2e2e';
+    rCtx.lineWidth = 1.5;
+    rCtx.beginPath(); rCtx.moveTo(x, y); rCtx.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); rCtx.stroke();
+  }
+
+  machinedSteelCache = {
+    map: configureTexture(colorCanvas, { color: true, maxAnisotropy }),
+    normalMap: heightCanvasToNormalMap(bumpCanvas, 1.9, { maxAnisotropy }),
+    roughnessMap: configureTexture(roughCanvas, { maxAnisotropy }),
+  };
+  return machinedSteelCache;
+}
+
+export function createTireTreadTextures(wheelStyle = 'foamFilled', maxAnisotropy = 4) {
+  const key = wheelStyle || 'foamFilled';
+  if (tireTreadCache.has(key)) return tireTreadCache.get(key);
+
+  const w = 512;
+  const h = 256;
+  const rng = mulberry32(key === 'steelCleat' ? 7301 : 7351);
+  const colorCanvas = makeCanvas(w, h);
+  const bumpCanvas = makeCanvas(w, h);
+  const roughCanvas = makeCanvas(w, h);
+  const cCtx = colorCanvas.getContext('2d');
+  const bCtx = bumpCanvas.getContext('2d');
+  const rCtx = roughCanvas.getContext('2d');
+
+  if (key === 'steelCleat') {
+    cCtx.fillStyle = '#282d35';
+    cCtx.fillRect(0, 0, w, h);
+    bCtx.fillStyle = '#383838';
+    bCtx.fillRect(0, 0, w, h);
+    rCtx.fillStyle = '#a8a8a8';
+    rCtx.fillRect(0, 0, w, h);
+
+    // Cast-iron tank track links with raised steel grouser cleats & hinge pins
+    for (let x = 0; x < w; x += 64) {
+      cCtx.fillStyle = '#3a424e';
+      cCtx.fillRect(x + 4, 8, 56, h - 16);
+      bCtx.fillStyle = '#929292';
+      bCtx.fillRect(x + 4, 8, 56, h - 16);
+
+      // Raised grouser cleats
+      cCtx.fillStyle = '#6c7788';
+      cCtx.fillRect(x + 12, 14, 18, h - 28);
+      cCtx.fillRect(x + 38, 14, 14, h - 28);
+      bCtx.fillStyle = '#f0f0f0';
+      bCtx.fillRect(x + 12, 14, 18, h - 28);
+      bCtx.fillRect(x + 38, 14, 14, h - 28);
+      rCtx.fillStyle = '#4c4c4c';
+      rCtx.fillRect(x + 12, 14, 18, h - 28);
+
+      // Hinge pin recesses
+      cCtx.fillStyle = '#14171c';
+      cCtx.fillRect(x, 0, 5, h);
+      bCtx.fillStyle = '#1c1c1c';
+      bCtx.fillRect(x, 0, 5, h);
+    }
+    const bundle = {
+      map: configureTexture(colorCanvas, { color: true, repeatX: 2, repeatY: 2, maxAnisotropy }),
+      normalMap: heightCanvasToNormalMap(bumpCanvas, 3.2, { repeatX: 2, repeatY: 2, maxAnisotropy }),
+      roughnessMap: configureTexture(roughCanvas, { repeatX: 2, repeatY: 2, maxAnisotropy }),
+    };
+    tireTreadCache.set(key, bundle);
+    return bundle;
+  }
+
+  // Deep chevron off-road rubber tread lugs
+  cCtx.fillStyle = '#14171c';
+  cCtx.fillRect(0, 0, w, h);
+  bCtx.fillStyle = '#242424';
+  bCtx.fillRect(0, 0, w, h);
+  rCtx.fillStyle = '#dedede';
+  rCtx.fillRect(0, 0, w, h);
+
+  // Vulcanized rubber micro-grain
+  for (let i = 0; i < 650; i++) {
+    const x = rng() * w;
+    const y = rng() * h;
+    const v = 18 + Math.floor(rng() * 20);
+    cCtx.fillStyle = `rgb(${v},${v + 2},${v + 4})`;
+    cCtx.fillRect(x, y, 3, 2);
+  }
+
+  const step = 48;
+  for (let x = -64; x < w + 64; x += step) {
+    // Upper chevron lug
+    cCtx.fillStyle = '#252a32';
     cCtx.beginPath();
-    cCtx.moveTo(x, y);
-    cCtx.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l);
-    cCtx.stroke();
-    rCtx.strokeStyle = '#262626';
-    rCtx.lineWidth = 1.6;
+    cCtx.moveTo(x, 12); cCtx.lineTo(x + 26, 12); cCtx.lineTo(x + 50, h * 0.46); cCtx.lineTo(x + 24, h * 0.46);
+    cCtx.closePath(); cCtx.fill();
+    bCtx.fillStyle = '#ececec';
+    bCtx.beginPath();
+    bCtx.moveTo(x, 12); bCtx.lineTo(x + 26, 12); bCtx.lineTo(x + 50, h * 0.46); bCtx.lineTo(x + 24, h * 0.46);
+    bCtx.closePath(); bCtx.fill();
+    rCtx.fillStyle = '#b4b4b4';
     rCtx.beginPath();
-    rCtx.moveTo(x, y);
-    rCtx.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l);
-    rCtx.stroke();
+    rCtx.moveTo(x, 12); rCtx.lineTo(x + 26, 12); rCtx.lineTo(x + 50, h * 0.46); rCtx.lineTo(x + 24, h * 0.46);
+    rCtx.closePath(); rCtx.fill();
+
+    // Lower chevron lug
+    cCtx.beginPath();
+    cCtx.moveTo(x + 24, h * 0.54); cCtx.lineTo(x + 50, h * 0.54); cCtx.lineTo(x + 26, h - 12); cCtx.lineTo(x, h - 12);
+    cCtx.closePath(); cCtx.fill();
+    bCtx.beginPath();
+    bCtx.moveTo(x + 24, h * 0.54); bCtx.lineTo(x + 50, h * 0.54); bCtx.lineTo(x + 26, h - 12); bCtx.lineTo(x, h - 12);
+    bCtx.closePath(); bCtx.fill();
+    rCtx.beginPath();
+    rCtx.moveTo(x + 24, h * 0.54); rCtx.lineTo(x + 50, h * 0.54); rCtx.lineTo(x + 26, h - 12); rCtx.lineTo(x, h - 12);
+    rCtx.closePath(); rCtx.fill();
+  }
+
+  // Subtle dusty arena scuffing on lug surfaces
+  for (let i = 0; i < 160; i++) {
+    cCtx.fillStyle = `rgba(92,96,102,${0.08 + rng() * 0.14})`;
+    cCtx.fillRect(rng() * w, rng() * h, 4 + rng() * 14, 2 + rng() * 5);
   }
 
   const bundle = {
-    map: configureTexture(colorCanvas, { color: true, maxAnisotropy }),
-    bumpMap: configureTexture(bumpCanvas, { maxAnisotropy }),
-    roughnessMap: configureTexture(roughCanvas, { maxAnisotropy }),
+    map: configureTexture(colorCanvas, { color: true, repeatX: 3, repeatY: 1, maxAnisotropy }),
+    normalMap: heightCanvasToNormalMap(bumpCanvas, 3.0, { repeatX: 3, repeatY: 1, maxAnisotropy }),
+    roughnessMap: configureTexture(roughCanvas, { repeatX: 3, repeatY: 1, maxAnisotropy }),
   };
-  weatheredCache.set(bucket, bundle);
+  tireTreadCache.set(key, bundle);
   return bundle;
 }
 

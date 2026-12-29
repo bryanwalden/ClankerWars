@@ -14,7 +14,7 @@ export const CHASSIS_OPTIONS = [
     desc: 'High torque tank treads. Maximum grip and armor bonus.',
     weight: 42,
     topSpeed: 10.5,
-    turnRate: 2.8,
+    turnRate: 4.4,
     armor: 30,
     traction: 1.35,
     spinUpBonus: 0,
@@ -28,7 +28,7 @@ export const CHASSIS_OPTIONS = [
     desc: 'Balanced armored drivetrain with nimble cornering.',
     weight: 26,
     topSpeed: 13.0,
-    turnRate: 3.4,
+    turnRate: 5.3,
     armor: 15,
     traction: 1.15,
     spinUpBonus: 0,
@@ -42,7 +42,7 @@ export const CHASSIS_OPTIONS = [
     desc: 'Ultra-fast agile wedge platform with quicker weapon spin-up.',
     weight: 10,
     topSpeed: 15.5,
-    turnRate: 4.1,
+    turnRate: 6.4,
     armor: 0,
     traction: 1.0,
     spinUpBonus: 0.15,
@@ -394,7 +394,7 @@ export function computeBotStats(config) {
     8.0,
     Math.min(18.0, (b.chassis.topSpeed + b.armor.topSpeedMod - weightSpeedPenalty - overCapPenalty) * b.weightClass.speedScale),
   );
-  const turnRate = Math.max(2.0, Math.min(5.0, (b.chassis.turnRate - (weight - 85) * 0.011) * (b.wheelStyle.canStrafe ? 1.15 : 1.0)));
+  const turnRate = Math.max(3.2, Math.min(7.6, (b.chassis.turnRate - (weight - 85) * 0.011) * (b.wheelStyle.canStrafe ? 1.15 : 1.0)));
 
   const spinUpBase = b.weapon.spinUpTime * (1 - b.chassis.spinUpBonus) * b.toothGeom.spinUpMul * (1.18 - lipoNorm * 0.34);
   const spinUpTime = Math.max(0.42, spinUpBase);

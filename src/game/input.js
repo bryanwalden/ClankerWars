@@ -196,7 +196,7 @@ export class InputManager {
 
     // Optional keyboard counter-steer smoothing
     if (this.keyboardAssist && !pad) {
-      this.smoothSteer[playerId] += (steer - this.smoothSteer[playerId]) * Math.min(1, dt * 13);
+      this.smoothSteer[playerId] += (steer - this.smoothSteer[playerId]) * Math.min(1, dt * 22);
       steer = Math.abs(steer) > 0.01 || Math.abs(this.smoothSteer[playerId]) > 0.05 ? this.smoothSteer[playerId] : 0;
     }
 
