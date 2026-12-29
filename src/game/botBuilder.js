@@ -370,76 +370,164 @@ export function buildBotVisuals(config, { playerTag = 'p1', maxAnisotropy = 4, s
     root.add(ledSide);
   }
 
-  // ─── 3. PRIMARY WEAPON + TOOTH GEOMETRY ────────────────────────────────────
+  // Compute exact frontmost -Z extent of chassis + armor so spinning weapons never self-intersect
+  const chassisFrontZ = config.chassis === 'fourWheel' ? 1.0 : 1.06;
+  const armorFrontZ = config.armor === 'wedge'
+    ? 0.68 + 0.46 * frontScale
+    : config.armor === 'boxy'
+      ? Math.max(0.94, 0.96 * Math.max(frontScale, rearScale) - 0.02)
+      : Math.max(0.91, 0.92 * frontScale - 0.04);
+  const frontExtentZ = Math.max(chassisFrontZ, armorFrontZ);
+  const clearanceGap = 0.14;
+
+  // ─── 3. PRIMARY WEAPON + TOOTH GEOMETRY (Guaranteed Standoff Clearance) ─────
   const weaponMount = new THREE.Group();
   root.add(weaponMount);
   let weaponPivot = new THREE.Group();
   let flipperArm = null;
   let weaponSpinAxis = 'x';
-  let weaponTipLocalPos = new THREE.Vector3(0, 0.25, -1.45);
+  let weaponTipLocalPos = new THREE.Vector3(0, 0.25, -(frontExtentZ + 0.65));
+  let weaponCollider = null;
   const toothGeom = config.toothGeom || 'doubleTooth';
   const toothCount = toothGeom === 'singleTooth' ? 1 : toothGeom === 'sawToothed' ? 8 : 2;
 
   if (config.weapon === 'verticalDisc') {
     weaponSpinAxis = 'x';
-    for (const sx of [-0.26, 0.26]) {
-      const fork = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.34, 0.95), darkSteelMat);
-      fork.position.set(sx, 0.16, -0.96); fork.castShadow = true;
+    const sweepRadius = 0.60;
+    const pivotY = 0.34;
+    const pivotZ = -(frontExtentZ + sweepRadius + clearanceGap);
+    const zStart = -(frontExtentZ - 0.35);
+    const forkLen = Math.abs(pivotZ - zStart);
+    const forkMidZ = (pivotZ + zStart) * 0.5;
+    for (const sx of [-0.24, 0.24]) {
+      const fork = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.26, forkLen), darkSteelMat);
+      fork.position.set(sx, 0.20, forkMidZ); fork.castShadow = true;
       weaponMount.add(fork);
+      const bearing = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.16, 14), darkSteelMat);
+      bearing.rotation.z = Math.PI / 2;
+      bearing.position.set(sx, pivotY, pivotZ);
+      weaponMount.add(bearing);
     }
-    weaponPivot.position.set(0, 0.26, -1.28);
+    const crossBrace = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.22, 0.16), darkSteelMat);
+    crossBrace.position.set(0, 0.18, -(frontExtentZ + 0.04));
+    weaponMount.add(crossBrace);
+
+    weaponPivot.position.set(0, pivotY, pivotZ);
     weaponMount.add(weaponPivot);
-    const disc = new THREE.Mesh(new THREE.CylinderGeometry(0.56, 0.56, 0.16, 28), brightSteelMat);
+    const disc = new THREE.Mesh(new THREE.CylinderGeometry(0.48, 0.48, 0.15, 28), brightSteelMat);
     disc.rotation.z = Math.PI / 2; disc.castShadow = true;
     weaponPivot.add(disc);
-    const rim = new THREE.Mesh(new THREE.TorusGeometry(0.52, 0.05, 10, 28), weaponGlowMat);
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(0.44, 0.045, 10, 28), weaponGlowMat);
     rim.rotation.y = Math.PI / 2; weaponPivot.add(rim);
     for (let i = 0; i < toothCount; i++) {
       const a = (i / toothCount) * Math.PI * 2;
       const tooth = new THREE.Mesh(
-        new THREE.BoxGeometry(0.22, toothGeom === 'singleTooth' ? 0.34 : toothGeom === 'sawToothed' ? 0.18 : 0.24, toothGeom === 'singleTooth' ? 0.26 : 0.16),
+        new THREE.BoxGeometry(0.20, toothGeom === 'singleTooth' ? 0.24 : toothGeom === 'sawToothed' ? 0.16 : 0.20, toothGeom === 'singleTooth' ? 0.22 : 0.14),
         weaponGlowMat,
       );
-      tooth.position.set(0, Math.cos(a) * 0.54, Math.sin(a) * 0.54);
+      tooth.position.set(0, Math.cos(a) * 0.46, Math.sin(a) * 0.46);
       tooth.rotation.x = a + 0.35;
       weaponPivot.add(tooth);
       toothMeshes.push(tooth);
     }
-    weaponTipLocalPos.set(0, 0.26, -1.78);
+    weaponTipLocalPos.set(0, pivotY, pivotZ - sweepRadius);
+    weaponCollider = {
+      kind: 'verticalDisc',
+      pivotLocal: new THREE.Vector3(0, pivotY, pivotZ),
+      sweepRadius,
+      halfX: 0.28,
+      halfY: 0.50,
+      halfZ: sweepRadius,
+      frontReachZ: Math.abs(pivotZ) + sweepRadius,
+    };
   } else if (config.weapon === 'horizontalBlade') {
     weaponSpinAxis = 'y';
-    const spindle = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.28, 0.42, 16), darkSteelMat);
-    spindle.position.set(0, 0.18, -1.06); spindle.castShadow = true;
+    const sweepRadius = 0.92;
+    const pivotY = 0.28;
+    const pivotZ = -(frontExtentZ + sweepRadius + clearanceGap);
+    const zBack = -(frontExtentZ - 0.25);
+    const boomLen = Math.hypot(0.42 - 0.16, pivotZ - zBack);
+    const boomAngle = Math.atan2(0.42 - 0.16, Math.abs(pivotZ - zBack));
+    const boomMidZ = (pivotZ + zBack) * 0.5;
+
+    // Low-slung armored A-frame outrigger boom (well below blade spin plane)
+    for (const side of [-1, 1]) {
+      const arm = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.10, boomLen), darkSteelMat);
+      arm.position.set(side * 0.29, 0.06, boomMidZ);
+      arm.rotation.y = side * boomAngle;
+      arm.castShadow = true;
+      weaponMount.add(arm);
+    }
+    const keel = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.10, Math.abs(pivotZ - zBack)), darkSteelMat);
+    keel.position.set(0, 0.06, boomMidZ);
+    keel.castShadow = true;
+    weaponMount.add(keel);
+
+    const spindle = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.22, 0.26, 16), darkSteelMat);
+    spindle.position.set(0, 0.15, pivotZ); spindle.castShadow = true;
     weaponMount.add(spindle);
-    weaponPivot.position.set(0, 0.22, -1.06); weaponMount.add(weaponPivot);
-    const bar = new THREE.Mesh(new THREE.BoxGeometry(toothGeom === 'singleTooth' ? 2.15 : 2.38, 0.11, 0.3), brightSteelMat);
+
+    weaponPivot.position.set(0, pivotY, pivotZ); weaponMount.add(weaponPivot);
+    const barLen = toothGeom === 'singleTooth' ? 1.48 : 1.64;
+    const bar = new THREE.Mesh(new THREE.BoxGeometry(barLen, 0.10, 0.24), brightSteelMat);
     bar.castShadow = true; weaponPivot.add(bar);
-    const tips = toothGeom === 'singleTooth' ? [1.05] : [-1.05, 1.05];
+    const tipOffsetX = barLen * 0.5 - 0.14;
+    const tips = toothGeom === 'singleTooth' ? [tipOffsetX] : [-tipOffsetX, tipOffsetX];
     for (const sx of tips) {
-      const tip = new THREE.Mesh(new THREE.BoxGeometry(toothGeom === 'singleTooth' ? 0.52 : 0.38, 0.14, 0.42), weaponGlowMat);
-      tip.position.set(sx, 0, sx > 0 ? 0.08 : -0.08); tip.castShadow = true;
+      const tip = new THREE.Mesh(new THREE.BoxGeometry(toothGeom === 'singleTooth' ? 0.52 : 0.32, 0.13, 0.34), weaponGlowMat);
+      tip.position.set(sx, 0, sx > 0 ? 0.05 : -0.05); tip.castShadow = true;
       weaponPivot.add(tip);
       toothMeshes.push(tip);
     }
-    weaponTipLocalPos.set(0, 0.22, -1.55);
+    weaponTipLocalPos.set(0, pivotY, pivotZ - sweepRadius);
+    weaponCollider = {
+      kind: 'horizontalBlade',
+      pivotLocal: new THREE.Vector3(0, pivotY, pivotZ),
+      sweepRadius,
+      halfX: sweepRadius * 0.94,
+      halfY: 0.14,
+      halfZ: sweepRadius * 0.94,
+      boomMidZ: -(frontExtentZ + Math.abs(pivotZ)) * 0.5,
+      boomHalfZ: Math.max(0.25, (Math.abs(pivotZ) - frontExtentZ) * 0.5),
+      frontReachZ: Math.abs(pivotZ) + sweepRadius,
+    };
   } else if (config.weapon === 'drumSpinner') {
     weaponSpinAxis = 'x';
+    const sweepRadius = 0.44;
+    const pivotY = 0.20;
+    const pivotZ = -(frontExtentZ + sweepRadius + clearanceGap);
+    const zStart = -(frontExtentZ - 0.35);
+    const cheekLen = Math.abs(pivotZ - zStart);
+    const cheekMidZ = (pivotZ + zStart) * 0.5;
     for (const sx of [-0.62, 0.62]) {
-      const cheek = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.34, 0.85), darkSteelMat);
-      cheek.position.set(sx, 0.16, -0.95); cheek.castShadow = true; weaponMount.add(cheek);
+      const cheek = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.30, cheekLen), darkSteelMat);
+      cheek.position.set(sx, 0.18, cheekMidZ); cheek.castShadow = true; weaponMount.add(cheek);
     }
-    weaponPivot.position.set(0, 0.18, -1.18); weaponMount.add(weaponPivot);
-    const drum = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.36, 1.08, 20), brightSteelMat);
+    const crossBrace = new THREE.Mesh(new THREE.BoxGeometry(1.36, 0.20, 0.16), darkSteelMat);
+    crossBrace.position.set(0, 0.16, -(frontExtentZ + 0.04));
+    weaponMount.add(crossBrace);
+
+    weaponPivot.position.set(0, pivotY, pivotZ); weaponMount.add(weaponPivot);
+    const drum = new THREE.Mesh(new THREE.CylinderGeometry(0.33, 0.33, 1.00, 20), brightSteelMat);
     drum.rotation.z = Math.PI / 2; drum.castShadow = true; weaponPivot.add(drum);
     const ribs = toothGeom === 'singleTooth' ? 1 : toothGeom === 'sawToothed' ? 10 : 4;
     for (let i = 0; i < ribs; i++) {
       const a = (i / ribs) * Math.PI * 2;
-      const rib = new THREE.Mesh(new THREE.BoxGeometry(1.12, toothGeom === 'singleTooth' ? 0.16 : 0.1, 0.13), weaponGlowMat);
-      rib.position.set(0, Math.cos(a) * 0.37, Math.sin(a) * 0.37);
+      const rib = new THREE.Mesh(new THREE.BoxGeometry(1.02, toothGeom === 'singleTooth' ? 0.16 : 0.10, 0.13), weaponGlowMat);
+      rib.position.set(0, Math.cos(a) * 0.34, Math.sin(a) * 0.34);
       rib.rotation.x = a; weaponPivot.add(rib);
       toothMeshes.push(rib);
     }
-    weaponTipLocalPos.set(0, 0.18, -1.52);
+    weaponTipLocalPos.set(0, pivotY, pivotZ - sweepRadius);
+    weaponCollider = {
+      kind: 'drumSpinner',
+      pivotLocal: new THREE.Vector3(0, pivotY, pivotZ),
+      sweepRadius,
+      halfX: 0.68,
+      halfY: 0.38,
+      halfZ: sweepRadius,
+      frontReachZ: Math.abs(pivotZ) + sweepRadius,
+    };
   } else {
     weaponSpinAxis = 'flipper';
     flipperArm = new THREE.Group();
@@ -488,8 +576,15 @@ export function buildBotVisuals(config, { playerTag = 'p1', maxAnisotropy = 4, s
       glowCone.position.set(sx, 0.26, 1.34); root.add(glowCone);
       thrusterLocalPositions.push(new THREE.Vector3(sx, 0.26, 1.36));
       makeCone(sx, 0.26, 1.35, 1.1);
-      const ramSpike = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.62, 6), brightSteelMat);
-      ramSpike.rotation.x = -Math.PI / 2; ramSpike.position.set(sx * 1.4, 0.16, -1.24); ramSpike.castShadow = true; root.add(ramSpike);
+      if (config.weapon !== 'flipper') {
+        const ramSpike = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.24, 6), brightSteelMat);
+        ramSpike.rotation.x = -Math.PI / 2;
+        ramSpike.position.set(Math.sign(sx) * 0.76, 0.10, -(frontExtentZ - 0.06));
+        ramSpike.castShadow = true; root.add(ramSpike);
+      } else {
+        const ramSpike = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.62, 6), brightSteelMat);
+        ramSpike.rotation.x = -Math.PI / 2; ramSpike.position.set(sx * 1.4, 0.16, -1.24); ramSpike.castShadow = true; root.add(ramSpike);
+      }
     }
   } else {
     const rearWedge = new THREE.Mesh(createWedgeGeometry(1.58 * sideScale, 0.54, 0.72 * rearScale), armorMat);
@@ -529,11 +624,8 @@ export function buildBotVisuals(config, { playerTag = 'p1', maxAnisotropy = 4, s
   comMarker.renderOrder = 30;
   root.add(comMarker);
 
-  const weaponReach =
-    config.weapon === 'horizontalBlade' ? 1.95
-      : config.weapon === 'verticalDisc' ? 1.82
-        : config.weapon === 'drumSpinner' ? 1.62 : 1.65;
-  const weaponRadius = config.weapon === 'horizontalBlade' ? 1.18 : 0.68;
+  const weaponReach = weaponCollider ? weaponCollider.frontReachZ : 1.65;
+  const weaponRadius = weaponCollider ? weaponCollider.sweepRadius : 0.68;
 
   return {
     root,
@@ -543,6 +635,7 @@ export function buildBotVisuals(config, { playerTag = 'p1', maxAnisotropy = 4, s
     weaponTipLocalPos,
     weaponReach,
     weaponRadius,
+    weaponCollider,
     flipperArm,
     srimechArm,
     wheelMeshes,

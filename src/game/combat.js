@@ -75,6 +75,11 @@ export class CombatEngine {
     this._weaponWorld2 = new THREE.Vector3();
     this._thrusterWorld = new THREE.Vector3();
     this._otherVec = new THREE.Vector3();
+    this._pivotA = new THREE.Vector3();
+    this._pivotB = new THREE.Vector3();
+    this._localPt = new THREE.Vector3();
+    this._clampedWorld = new THREE.Vector3();
+    this._invQuat = new THREE.Quaternion();
     this._vortices = [];
   }
 
@@ -182,6 +187,16 @@ export class CombatEngine {
       position: new CANNON.Vec3(spawnX, spec.halfY + 0.06, 0),
     });
     body.addShape(new CANNON.Box(new CANNON.Vec3(spec.halfX, spec.halfY, spec.halfZ)), new CANNON.Vec3(0, 0, 0));
+    const wc = visual.weaponCollider;
+    if (wc) {
+      const weaponShape = new CANNON.Box(new CANNON.Vec3(wc.halfX, wc.halfY, wc.halfZ));
+      weaponShape.isWeaponShape = true;
+      body.addShape(weaponShape, new CANNON.Vec3(0, wc.pivotLocal.y, wc.pivotLocal.z));
+      if (wc.kind === 'horizontalBlade' && wc.boomHalfZ) {
+        const boomShape = new CANNON.Box(new CANNON.Vec3(0.32, 0.14, wc.boomHalfZ));
+        body.addShape(boomShape, new CANNON.Vec3(0, 0.08, wc.boomMidZ));
+      }
+    }
     body.quaternion.setFromEuler(0, yaw, 0);
     body.userData = { botId: id };
     this.world.addBody(body);
@@ -429,6 +444,130 @@ export class CombatEngine {
     if (this.stats.comboCount >= 3) this.audio.triggerCrowdSwell(0.75);
   }
 
+  _applyEqualOppositeImpulse(a, b, nx, nz, restitution = 0.25) {
+    const rvx = b.body.velocity.x - a.body.velocity.x;
+    const rvz = b.body.velocity.z - a.body.velocity.z;
+    const velAlongN = rvx * nx + rvz * nz;
+    if (velAlongN >= 0) return;
+    const mEff = (a.body.mass * b.body.mass) / (a.body.mass + b.body.mass);
+    const j = -(1 + restitution) * velAlongN * mEff;
+    b.body.applyImpulse(new CANNON.Vec3(nx * j, 0, nz * j));
+    a.body.applyImpulse(new CANNON.Vec3(-nx * j, 0, -nz * j));
+  }
+
+  _checkAndSeparateBlade(att, def, applySeparation = true) {
+    const wc = att.visual.weaponCollider;
+    if (!wc) return null;
+
+    this._pivotA.copy(wc.pivotLocal).applyQuaternion(att.body.quaternion).add(att.body.position);
+    this._invQuat.set(def.body.quaternion.x, def.body.quaternion.y, def.body.quaternion.z, def.body.quaternion.w).invert();
+    this._localPt.copy(this._pivotA).sub(def.body.position).applyQuaternion(this._invQuat);
+
+    const ds = def.visual.colliderSpec;
+    if (Math.abs(this._localPt.y) > wc.halfY + ds.halfY + 0.35) return null;
+
+    const cx = Math.max(-ds.halfX, Math.min(ds.halfX, this._localPt.x));
+    const cz = Math.max(-ds.halfZ, Math.min(ds.halfZ, this._localPt.z));
+    this._clampedWorld.set(cx, 0, cz).applyQuaternion(def.body.quaternion).add(def.body.position);
+
+    const dx = this._clampedWorld.x - this._pivotA.x;
+    const dz = this._clampedWorld.z - this._pivotA.z;
+    const dist = Math.hypot(dx, dz);
+    const touching = dist <= wc.sweepRadius + 0.05;
+    const penetrating = dist < wc.sweepRadius;
+    if (!touching) return null;
+
+    let nx, nz;
+    if (dist > 0.001) {
+      nx = dx / dist;
+      nz = dz / dist;
+    } else {
+      const bx = def.body.position.x - att.body.position.x;
+      const bz = def.body.position.z - att.body.position.z;
+      const bLen = Math.hypot(bx, bz) || 1;
+      nx = bx / bLen;
+      nz = bz / bLen;
+    }
+
+    const penDepth = Math.max(0, wc.sweepRadius - dist);
+    if (penetrating && applySeparation) {
+      const push = penDepth + 0.03;
+      const invA = 1 / att.body.mass;
+      const invD = 1 / def.body.mass;
+      const invSum = invA + invD;
+      att.body.position.x -= nx * push * (invA / invSum);
+      att.body.position.z -= nz * push * (invA / invSum);
+      def.body.position.x += nx * push * (invD / invSum);
+      def.body.position.z += nz * push * (invD / invSum);
+      this._applyEqualOppositeImpulse(att, def, nx, nz, 0.25);
+    }
+
+    return {
+      touching,
+      penetrating,
+      penDepth,
+      normalX: nx,
+      normalZ: nz,
+      hitPos: {
+        x: this._clampedWorld.x,
+        y: Math.max(0.32, this._pivotA.y),
+        z: this._clampedWorld.z,
+      },
+    };
+  }
+
+  _separateBladePair(b1, b2) {
+    const wc1 = b1.visual.weaponCollider;
+    const wc2 = b2.visual.weaponCollider;
+    if (!wc1 || !wc2) return null;
+
+    this._pivotA.copy(wc1.pivotLocal).applyQuaternion(b1.body.quaternion).add(b1.body.position);
+    this._pivotB.copy(wc2.pivotLocal).applyQuaternion(b2.body.quaternion).add(b2.body.position);
+    if (Math.abs(this._pivotA.y - this._pivotB.y) > wc1.halfY + wc2.halfY + 0.35) return null;
+
+    const dx = this._pivotB.x - this._pivotA.x;
+    const dz = this._pivotB.z - this._pivotA.z;
+    const dist = Math.hypot(dx, dz);
+    const minSep = wc1.sweepRadius + wc2.sweepRadius;
+    if (dist > minSep + 0.05) return null;
+
+    let nx, nz;
+    if (dist > 0.001) {
+      nx = dx / dist;
+      nz = dz / dist;
+    } else {
+      const bx = b2.body.position.x - b1.body.position.x;
+      const bz = b2.body.position.z - b1.body.position.z;
+      const bLen = Math.hypot(bx, bz) || 1;
+      nx = bx / bLen;
+      nz = bz / bLen;
+    }
+
+    if (dist < minSep) {
+      const push = (minSep - dist) + 0.03;
+      const inv1 = 1 / b1.body.mass;
+      const inv2 = 1 / b2.body.mass;
+      const invSum = inv1 + inv2;
+      b1.body.position.x -= nx * push * (inv1 / invSum);
+      b1.body.position.z -= nz * push * (inv1 / invSum);
+      b2.body.position.x += nx * push * (inv2 / invSum);
+      b2.body.position.z += nz * push * (inv2 / invSum);
+      this._applyEqualOppositeImpulse(b1, b2, nx, nz, 0.32);
+    }
+
+    return {
+      touching: dist <= minSep + 0.05,
+      penetrating: dist < minSep,
+      normalX: nx,
+      normalZ: nz,
+      hitPos: {
+        x: (this._pivotA.x + this._pivotB.x) * 0.5,
+        y: Math.max(0.35, (this._pivotA.y + this._pivotB.y) * 0.5),
+        z: (this._pivotA.z + this._pivotB.z) * 0.5,
+      },
+    };
+  }
+
   _handleBotPairImpact(contact, impactSpeed) {
     if (this.pairCooldown > 0) return;
     const b1 = this.bots.p1;
@@ -442,6 +581,10 @@ export class CombatEngine {
     const d1 = this._getBotFrontDot(b1, b2.body.position);
     const d2 = this._getBotFrontDot(b2, b1.body.position);
 
+    const b1IsI = contact.bi === b1.body;
+    const b1HitWeapon = b1IsI ? Boolean(contact.si?.isWeaponShape) : Boolean(contact.sj?.isWeaponShape);
+    const b2HitWeapon = b1IsI ? Boolean(contact.sj?.isWeaponShape) : Boolean(contact.si?.isWeaponShape);
+
     // Pin & Shove Leverage: wedge slides under higher-clearance bot and lifts its wheels
     if ((b1.stats.armor.id === 'wedge' && d1 > 0.65 && b2.stats.chassis.id !== 'twoWheel') || (b2.stats.armor.id === 'wedge' && d2 > 0.65 && b1.stats.chassis.id !== 'twoWheel')) {
       const lifted = b1.stats.armor.id === 'wedge' && d1 > 0.65 ? b2 : b1;
@@ -454,17 +597,21 @@ export class CombatEngine {
       this.onCallout?.(cp, 'SNAG!', 'info');
     }
 
-    const w1Active = b1.stats.weapon.type === 'spinner' && b1.weaponCharge > 0.35 && d1 > 0.42;
-    const w2Active = b2.stats.weapon.type === 'spinner' && b2.weaponCharge > 0.35 && d2 > 0.42;
+    const w1Active = b1.stats.weapon.type === 'spinner' && b1.weaponCharge > 0.35 && (b1HitWeapon || d1 > 0.42);
+    const w2Active = b2.stats.weapon.type === 'spinner' && b2.weaponCharge > 0.35 && (b2HitWeapon || d2 > 0.42);
 
-    if (w1Active && w2Active) {
+    if (w1Active && w2Active && (b1HitWeapon || b2HitWeapon || d1 > 0.42 && d2 > 0.42)) {
       this._triggerWeaponClash(cp, normal, b1, b2);
       this.onAnnounce?.('clash');
       return;
     }
     if (w1Active || w2Active) {
       this.pairCooldown = 0.22;
-      this._resolveWeaponStrike(w1Active ? b1 : b2, w1Active ? b2 : b1, cp, w1Active ? d2 : d1);
+      const att = w1Active ? b1 : b2;
+      const def = w1Active ? b2 : b1;
+      const contactInfo = this._checkAndSeparateBlade(att, def, true);
+      const hitPt = contactInfo ? contactInfo.hitPos : cp;
+      this._resolveWeaponStrike(att, def, hitPt, w1Active ? d2 : d1);
       return;
     }
 
@@ -494,27 +641,42 @@ export class CombatEngine {
 
   _triggerWeaponClash(cp, normal, b1, b2) {
     this.pairCooldown = 0.24;
+    const sep = this._separateBladePair(b1, b2);
+    const hitPt = sep ? sep.hitPos : cp;
     const mat = b1.stats.sparkMaterial === 'titanium' || b2.stats.sparkMaterial === 'titanium' ? 'titanium' : b1.stats.sparkMaterial;
-    const sparks = this._emitSparks(cp, normal, 1.9, 230, { x: 0, y: 6.5, z: 0 }, mat);
+    const sparks = this._emitSparks(hitPt, normal, 1.9, 230, { x: 0, y: 6.5, z: 0 }, mat);
     this.cameraRig.addShake(0.72);
-    this.audio.playImpact(1.75, true, mat === 'titanium' ? 'titanium' : 'steel', this._panFor(cp.x));
+    this.audio.playImpact(1.75, true, mat === 'titanium' ? 'titanium' : 'steel', this._panFor(hitPt.x));
     this.audio.triggerCrowdSwell(0.9);
     this.inputManager.playRumble('p1', 'crit');
     this.inputManager.playRumble('p2', 'crit');
     this.hitStopTimer = 0.045;
 
-    const rx = b2.body.position.x - b1.body.position.x;
-    const rz = b2.body.position.z - b1.body.position.z;
-    const rLen = Math.hypot(rx, rz) || 1;
-    b1.body.applyImpulse(new CANNON.Vec3((-rx / rLen) * 580, 220, (-rz / rLen) * 580));
-    b2.body.applyImpulse(new CANNON.Vec3((rx / rLen) * 580, 220, (rz / rLen) * 580));
+    let nx, nz;
+    if (sep) {
+      nx = sep.normalX;
+      nz = sep.normalZ;
+    } else {
+      const rx = b2.body.position.x - b1.body.position.x;
+      const rz = b2.body.position.z - b1.body.position.z;
+      const rLen = Math.hypot(rx, rz) || 1;
+      nx = rx / rLen;
+      nz = rz / rLen;
+    }
+
+    // Exact equal-and-opposite Newton's 3rd Law clash impulses
+    const mEff = (b1.body.mass * b2.body.mass) / (b1.body.mass + b2.body.mass);
+    const jClash = 14.5 * mEff;
+    const jUp = 2.6 * mEff;
+    b1.body.applyImpulse(new CANNON.Vec3(-nx * jClash, jUp, -nz * jClash));
+    b2.body.applyImpulse(new CANNON.Vec3(nx * jClash, jUp, nz * jClash));
     b1.weaponCharge = Math.max(0.38, b1.weaponCharge - 0.14);
     b2.weaponCharge = Math.max(0.38, b2.weaponCharge - 0.14);
     b1.weaponHeat = Math.min(1, b1.weaponHeat + 0.45);
     b2.weaponHeat = Math.min(1, b2.weaponHeat + 0.45);
-    this.arena.scorchLayer.stampGouge(cp.x, cp.z, Math.atan2(rz, rx), 1.4);
-    this.onCallout?.(cp, 'WEAPON CLASH!', 'clash');
-    this.onCallout?.({ x: cp.x, y: cp.y + 0.65, z: cp.z }, `+${sparks} SPARKS`, 'sparks');
+    this.arena.scorchLayer.stampGouge(hitPt.x, hitPt.z, Math.atan2(nz, nx), 1.4);
+    this.onCallout?.(hitPt, 'WEAPON CLASH!', 'clash');
+    this.onCallout?.({ x: hitPt.x, y: hitPt.y + 0.65, z: hitPt.z }, `+${sparks} SPARKS`, 'sparks');
   }
 
   _resolveWeaponStrike(attacker, defender, hitPos, defFrontDot) {
@@ -524,14 +686,22 @@ export class CombatEngine {
     let isCrit = false;
     let isGlancing = false;
 
-    // Elastic Restitution & Bite Physics: tangential vs square angle
-    const dx = defender.body.position.x - attacker.body.position.x;
-    const dz = defender.body.position.z - attacker.body.position.z;
-    const len = Math.hypot(dx, dz) || 1;
-    const nx = dx / len;
-    const nz = dz / len;
-    const attDot = this._getBotFrontDot(attacker, defender.body.position);
+    // Guarantee zero blade penetration at contact before applying strike forces
+    const sep = this._checkAndSeparateBlade(attacker, defender, true);
+    let nx, nz;
+    if (sep) {
+      nx = sep.normalX;
+      nz = sep.normalZ;
+      hitPos = sep.hitPos;
+    } else {
+      const dx = defender.body.position.x - attacker.body.position.x;
+      const dz = defender.body.position.z - attacker.body.position.z;
+      const len = Math.hypot(dx, dz) || 1;
+      nx = dx / len;
+      nz = dz / len;
+    }
 
+    const attDot = this._getBotFrontDot(attacker, defender.body.position);
     if (attDot < 0.58) {
       isGlancing = true;
       dmg *= 0.55;
@@ -546,13 +716,29 @@ export class CombatEngine {
     }
 
     const power = (0.55 + rpmNorm * 0.72) * (isGlancing ? 0.55 : 1.0);
-    const massScale = defender.body.mass * 0.72 * attacker.stats.impulseScale;
-    defender.body.applyImpulse(new CANNON.Vec3(nx * w.launchForce.knock * power * massScale, w.launchForce.up * power * massScale, nz * w.launchForce.knock * power * massScale));
-    defender.body.angularVelocity.x += (Math.random() - 0.5) * 8 * power;
-    defender.body.angularVelocity.z += (Math.random() - 0.5) * 8 * power;
+    // Cancel any remaining closing velocity with equal-and-opposite impulse
+    this._applyEqualOppositeImpulse(attacker, defender, nx, nz, 0.25);
 
-    // Kinetic Recoil kicking attacker backward on square hits
-    attacker.body.applyImpulse(new CANNON.Vec3(-nx * 190 * power, 45 * power, -nz * 190 * power));
+    // Exact Newton's 3rd Law equal-and-opposite impulse (+J on defender, -J on attacker)
+    const mEff = (attacker.body.mass * defender.body.mass) / (attacker.body.mass + defender.body.mass);
+    const jSep = w.launchForce.knock * power * mEff * 1.45;
+    const jTan = (w.id === 'horizontalBlade' ? w.launchForce.knock * 0.45 : 0) * power * mEff;
+    const jUp = w.launchForce.up * power * mEff * 1.15;
+    const jx = nx * jSep + (-nz) * jTan;
+    const jz = nz * jSep + nx * jTan;
+    const jy = jUp;
+
+    defender.body.applyImpulse(new CANNON.Vec3(jx, jy, jz));
+    attacker.body.applyImpulse(new CANNON.Vec3(-jx, -jy, -jz));
+
+    const defRatio = mEff / defender.body.mass;
+    const attRatio = mEff / attacker.body.mass;
+    const spinDir = Math.random() > 0.5 ? 1 : -1;
+    defender.body.angularVelocity.x += spinDir * 7.5 * power * defRatio;
+    defender.body.angularVelocity.z += (Math.random() - 0.5) * 6.5 * power * defRatio;
+    attacker.body.angularVelocity.x -= spinDir * 4.5 * power * attRatio;
+    attacker.body.angularVelocity.y -= (w.id === 'horizontalBlade' ? 3.5 : 1.2) * power * attRatio;
+
     attacker.weaponCharge = Math.max(0.28, attacker.weaponCharge - 0.16);
     attacker.weaponHeat = Math.min(1, attacker.weaponHeat + 0.36);
 
@@ -591,8 +777,7 @@ export class CombatEngine {
     this._fwd.set(0, 0, -1).applyQuaternion(bot.visual.root.quaternion);
     const tipPos = { x: bot.body.position.x + this._fwd.x * 1.45, y: Math.max(0.25, bot.body.position.y + 0.1), z: bot.body.position.z + this._fwd.z * 1.45 };
 
-    // Kinetic recoil + dust ring
-    bot.body.applyImpulse(new CANNON.Vec3(-this._fwd.x * 240, 0, -this._fwd.z * 240));
+    // Kinetic dust ring (equal-and-opposite recoil fires when contacting opponent)
     this.sparkEngine.emitShockwaveDust(tipPos, 4.8);
 
     this._up.set(0, 1, 0).applyQuaternion(bot.visual.root.quaternion);
@@ -606,8 +791,11 @@ export class CombatEngine {
     const dist = Math.hypot(dx, dz);
     const align = this._fwd.dot(new THREE.Vector3(dx / (dist || 1), 0, dz / (dist || 1)));
     if (dist < 3.5 && align > 0.35) {
-      const m = otherBot.body.mass * bot.stats.impulseScale;
-      otherBot.body.applyImpulse(new CANNON.Vec3(this._fwd.x * 7.2 * m, 16.5 * m, this._fwd.z * 7.2 * m));
+      const mEff = (bot.body.mass * otherBot.body.mass) / (bot.body.mass + otherBot.body.mass);
+      const jH = 11.5 * mEff * bot.stats.impulseScale;
+      const jU = 22.0 * mEff * bot.stats.impulseScale;
+      otherBot.body.applyImpulse(new CANNON.Vec3(this._fwd.x * jH, jU, this._fwd.z * jH));
+      bot.body.applyImpulse(new CANNON.Vec3(-this._fwd.x * jH, -jU * 0.35, -this._fwd.z * jH));
       this.onAnnounce?.('launch');
       otherBot.body.angularVelocity.x += (Math.random() - 0.5) * 14;
       otherBot.body.angularVelocity.z += (Math.random() - 0.5) * 14;
@@ -634,31 +822,29 @@ export class CombatEngine {
     const w2Active = b2.stats.weapon.type === 'spinner' && b2.weaponCharge > 0.35;
     if (!w1Active && !w2Active) return;
 
-    this._weaponWorld.copy(b1.visual.weaponTipLocalPos).applyMatrix4(b1.visual.root.matrixWorld);
-    this._weaponWorld2.copy(b2.visual.weaponTipLocalPos).applyMatrix4(b2.visual.root.matrixWorld);
-
     if (w1Active && w2Active) {
-      const tipDist = this._weaponWorld.distanceTo(this._weaponWorld2);
-      if (tipDist < (b1.visual.weaponRadius + b2.visual.weaponRadius) * 0.62) {
-        const cp = { x: (this._weaponWorld.x + this._weaponWorld2.x) * 0.5, y: Math.max(0.38, (this._weaponWorld.y + this._weaponWorld2.y) * 0.5), z: (this._weaponWorld.z + this._weaponWorld2.z) * 0.5 };
-        const dx = b2.body.position.x - b1.body.position.x;
-        const dz = b2.body.position.z - b1.body.position.z;
-        const len = Math.hypot(dx, dz) || 1;
-        this._triggerWeaponClash(cp, { x: dx / len, y: 0.45, z: dz / len }, b1, b2);
+      const clash = this._separateBladePair(b1, b2);
+      if (clash && clash.touching) {
+        this._triggerWeaponClash(clash.hitPos, { x: clash.normalX, y: 0.45, z: clash.normalZ }, b1, b2);
+        this.onAnnounce?.('clash');
         return;
       }
     }
-    const testReach = (att, def, tipWorld) => {
-      if (Math.abs(tipWorld.y - def.body.position.y) > 1.1) return false;
-      if (Math.hypot(tipWorld.x - def.body.position.x, tipWorld.z - def.body.position.z) < att.visual.weaponRadius + def.visual.colliderSpec.halfX) {
+    if (w1Active) {
+      const hit1 = this._checkAndSeparateBlade(b1, b2, false);
+      if (hit1 && hit1.touching) {
         this.pairCooldown = 0.22;
-        this._resolveWeaponStrike(att, def, { x: (tipWorld.x + def.body.position.x) * 0.5, y: Math.max(0.36, tipWorld.y), z: (tipWorld.z + def.body.position.z) * 0.5 }, this._getBotFrontDot(def, att.body.position));
-        return true;
+        this._resolveWeaponStrike(b1, b2, hit1.hitPos, this._getBotFrontDot(b2, b1.body.position));
+        return;
       }
-      return false;
-    };
-    if (w1Active && testReach(b1, b2, this._weaponWorld)) return;
-    if (w2Active) testReach(b2, b1, this._weaponWorld2);
+    }
+    if (w2Active) {
+      const hit2 = this._checkAndSeparateBlade(b2, b1, false);
+      if (hit2 && hit2.touching) {
+        this.pairCooldown = 0.22;
+        this._resolveWeaponStrike(b2, b1, hit2.hitPos, this._getBotFrontDot(b1, b2.body.position));
+      }
+    }
   }
 
   _updateBotControlsAndWeapons(bot, otherBot, input, dt) {
@@ -1148,6 +1334,13 @@ export class CombatEngine {
           p2: { setVel: { x: this.bots.p2.body.velocity.x, y: this.bots.p2.body.velocity.y, z: this.bots.p2.body.velocity.z } },
         },
       });
+    }
+
+    // Per-frame blade non-penetration guarantee (runs BEFORE arena clamp & visual copy)
+    if (this.bots.p1 && this.bots.p2) {
+      this._separateBladePair(this.bots.p1, this.bots.p2);
+      this._checkAndSeparateBlade(this.bots.p1, this.bots.p2, true);
+      this._checkAndSeparateBlade(this.bots.p2, this.bots.p1, true);
     }
 
     for (const bot of [this.bots.p1, this.bots.p2]) {
