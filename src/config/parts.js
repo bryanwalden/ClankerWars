@@ -100,7 +100,7 @@ export const WEAPON_OPTIONS = [
     shortName: 'V-DISC',
     desc: 'Uppercuts bots skyward with intense titanium-blue spark showers.',
     weight: 28,
-    baseDamage: 34,
+    baseDamage: 24,
     spinUpTime: 2.1,
     maxRpm: 3200,
     launchForce: { up: 11.5, knock: 8.0 },
@@ -113,7 +113,7 @@ export const WEAPON_OPTIONS = [
     shortName: 'H-BLADE',
     desc: 'Brutal wide-reach bar spinner sending foes flying sideways.',
     weight: 32,
-    baseDamage: 38,
+    baseDamage: 27,
     spinUpTime: 2.4,
     maxRpm: 2800,
     launchForce: { up: 3.5, knock: 16.5 },
@@ -126,7 +126,7 @@ export const WEAPON_OPTIONS = [
     shortName: 'DRUM',
     desc: 'Fast-spooling magnesium-edged toothed steel drum.',
     weight: 22,
-    baseDamage: 28,
+    baseDamage: 20,
     spinUpTime: 1.25,
     maxRpm: 4200,
     launchForce: { up: 8.5, knock: 6.5 },
@@ -139,7 +139,7 @@ export const WEAPON_OPTIONS = [
     shortName: 'FLIPPER',
     desc: 'Pneumatic spatula launches opponents airborne with shockwave dust.',
     weight: 20,
-    baseDamage: 22,
+    baseDamage: 16,
     spinUpTime: 0.85,
     maxRpm: 100,
     launchForce: { up: 16.5, knock: 7.5 },
@@ -386,8 +386,8 @@ export function computeBotStats(config) {
   const overCapKg = Math.max(0, weight - b.weightClass.capKg);
   const overCapPenalty = overCapKg * 0.11;
 
-  const maxHpBase = (100 + b.chassis.armor + b.armor.armor + Math.round((tFront + tSide + tRear - 15) * 3.0)) * b.weightClass.hpScale;
-  const maxHp = Math.round(Math.min(265, Math.max(105, maxHpBase)));
+  const maxHpBase = (175 + b.chassis.armor * 1.5 + b.armor.armor * 1.5 + Math.round((tFront + tSide + tRear - 15) * 4.5)) * b.weightClass.hpScale;
+  const maxHp = Math.round(Math.min(440, Math.max(185, maxHpBase)));
 
   const weightSpeedPenalty = (weight - 78) * 0.04;
   const topSpeed = Math.max(
@@ -452,9 +452,9 @@ export function computeBotStats(config) {
       weight: Math.round(Math.min(100, Math.max(12, (weight / Math.max(1, b.weightClass.capKg)) * 100))),
       speed: Math.round(Math.min(100, Math.max(15, ((topSpeed - 8.0) / 10.0) * 100))),
       spinUp: Math.round(Math.min(100, Math.max(18, ((2.8 - spinUpTime) / 2.3) * 100))),
-      armor: Math.round(Math.min(100, Math.max(18, ((maxHp - 95) / 165) * 100))),
+      armor: Math.round(Math.min(100, Math.max(18, ((maxHp - 175) / 265) * 100))),
       fuel: Math.round(Math.min(100, Math.max(20, (fuelMax / 150) * 100))),
-      firepower: Math.round(Math.min(100, Math.max(20, (effectiveDmg / 56) * 100))),
+      firepower: Math.round(Math.min(100, Math.max(20, (effectiveDmg / 40) * 100))),
     },
   };
 }

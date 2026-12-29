@@ -414,7 +414,7 @@ export class CombatEngine {
   _handleWallSlam(bot, contact, impactSpeed) {
     if (bot.wallHitCd > 0) return;
     bot.wallHitCd = 0.28;
-    const dmg = Math.min(14, Math.max(4, (impactSpeed - 10.5) * 1.15));
+    const dmg = Math.min(10, Math.max(3, (impactSpeed - 10.5) * 0.85));
     const cp = { x: bot.body.position.x + contact.ri.x, y: Math.max(0.35, bot.body.position.y + contact.ri.y), z: bot.body.position.z + contact.ri.z };
     const normal = { x: -contact.ni.x, y: -contact.ni.y, z: -contact.ni.z };
     this.arena.crackWallPanel(cp);
@@ -606,7 +606,7 @@ export class CombatEngine {
       return;
     }
     if (w1Active || w2Active) {
-      this.pairCooldown = 0.22;
+      this.pairCooldown = 0.36;
       const att = w1Active ? b1 : b2;
       const def = w1Active ? b2 : b1;
       const contactInfo = this._checkAndSeparateBlade(att, def, true);
@@ -616,19 +616,19 @@ export class CombatEngine {
     }
 
     if (impactSpeed > 4.0 || b1.isBoosting || b2.isBoosting) {
-      this.pairCooldown = 0.2;
-      const base = Math.min(18, Math.max(4, impactSpeed * 0.9));
+      this.pairCooldown = 0.34;
+      const base = Math.min(13, Math.max(3, impactSpeed * 0.65));
       const dmgTo2 = base * (b1.isBoosting ? b1.stats.ramBonus : 1) * (d1 > 0.35 ? b1.stats.contactBonus : 1) * (d2 > 0.5 ? 1 - b2.stats.frontDeflect : 1);
       const dmgTo1 = base * (b2.isBoosting ? b2.stats.ramBonus : 1) * (d2 > 0.35 ? b2.stats.contactBonus : 1) * (d1 > 0.5 ? 1 - b1.stats.frontDeflect : 1);
       const sparks = this._emitSparks(cp, normal, 0.95 + (b1.isBoosting || b2.isBoosting ? 0.5 : 0), 92, null, b1.stats.armorMaterial);
       this.audio.playImpact(0.85, false, b1.stats.armorMaterial === 'titanium' ? 'titanium' : 'steel', this._panFor(cp.x));
       this.cameraRig.addShake(0.28);
       if (b1.isBoosting && d1 > 0.35) {
-        this._applyDamage(b2, dmgTo2 + 6, 'RAM KO', false, 'p1');
+        this._applyDamage(b2, dmgTo2 + 4, 'RAM KO', false, 'p1');
         b2.visual.applyHullDent(new THREE.Vector3(cp.x, cp.y, cp.z), 0.14);
         this.onCallout?.(cp, 'NITRO RAM!', 'crit');
       } else if (b2.isBoosting && d2 > 0.35) {
-        this._applyDamage(b1, dmgTo1 + 6, 'RAM KO', false, 'p2');
+        this._applyDamage(b1, dmgTo1 + 4, 'RAM KO', false, 'p2');
         b1.visual.applyHullDent(new THREE.Vector3(cp.x, cp.y, cp.z), 0.14);
         this.onCallout?.(cp, 'NITRO RAM!', 'crit');
       } else {
@@ -640,7 +640,7 @@ export class CombatEngine {
   }
 
   _triggerWeaponClash(cp, normal, b1, b2) {
-    this.pairCooldown = 0.24;
+    this.pairCooldown = 0.38;
     const sep = this._separateBladePair(b1, b2);
     const hitPt = sep ? sep.hitPos : cp;
     const mat = b1.stats.sparkMaterial === 'titanium' || b2.stats.sparkMaterial === 'titanium' ? 'titanium' : b1.stats.sparkMaterial;
@@ -747,7 +747,7 @@ export class CombatEngine {
     this._damageSection(defender, hitPos, dmg);
 
     // Oil leak puncture chance on hard rear/side strikes
-    if (dmg > 24 && Math.random() < 0.28) {
+    if (dmg > 17 && Math.random() < 0.28) {
       this.fireEngine.spawnOilFire(defender.body.position.x, defender.body.position.z, 7.5);
     }
 
@@ -833,7 +833,7 @@ export class CombatEngine {
     if (w1Active) {
       const hit1 = this._checkAndSeparateBlade(b1, b2, false);
       if (hit1 && hit1.touching) {
-        this.pairCooldown = 0.22;
+        this.pairCooldown = 0.36;
         this._resolveWeaponStrike(b1, b2, hit1.hitPos, this._getBotFrontDot(b2, b1.body.position));
         return;
       }
@@ -841,7 +841,7 @@ export class CombatEngine {
     if (w2Active) {
       const hit2 = this._checkAndSeparateBlade(b2, b1, false);
       if (hit2 && hit2.touching) {
-        this.pairCooldown = 0.22;
+        this.pairCooldown = 0.36;
         this._resolveWeaponStrike(b2, b1, hit2.hitPos, this._getBotFrontDot(b1, b2.body.position));
       }
     }
@@ -998,7 +998,7 @@ export class CombatEngine {
     // Floor Slam detection
     if (body.position.y > 1.2) bot.lastAirVy = Math.min(bot.lastAirVy, body.velocity.y);
     else if (bot.lastAirVy < -8.0 && bot.floorHitCd <= 0) {
-      const fallDmg = Math.min(14, (Math.abs(bot.lastAirVy) - 6.5) * 1.4);
+      const fallDmg = Math.min(10, (Math.abs(bot.lastAirVy) - 6.5) * 1.0);
       const fp = { x: body.position.x, y: 0.25, z: body.position.z };
       this._emitSparks(fp, { x: 0, y: 1, z: 0 }, 0.9, 64, null, bot.stats.armorMaterial);
       this.sparkEngine.emitShockwaveDust(fp, 4.4);
@@ -1087,7 +1087,7 @@ export class CombatEngine {
         const tz = otherBot.body.position.z - this._nozzleWorld.z;
         const dist = Math.hypot(tx, tz);
         if (dist < 4.9 && (tx * this._fwd.x + tz * this._fwd.z) / (dist || 1) > 0.84) {
-          this._applyDamage(otherBot, 21 * dt, 'ROASTED KO', true, bot.id);
+          this._applyDamage(otherBot, 15 * dt, 'ROASTED KO', true, bot.id);
           otherBot.burnTimer = 1.4;
           otherBot.burnCalloutAccum += dt;
           if (otherBot.burnCalloutAccum > 1.0) {
@@ -1120,7 +1120,7 @@ export class CombatEngine {
     if (bot.batteryRunawayTimer > 0) {
       bot.batteryRunawayTimer -= dt;
       this.fireEngine.emitDamageFire(body.position, dt, `${bot.id}_runaway`);
-      this._applyDamage(bot, 4.5 * dt, 'BATTERY FIRE KO');
+      this._applyDamage(bot, 3.5 * dt, 'BATTERY FIRE KO');
       if (Math.random() < dt * 3.5) this.sparkEngine.emitElectricArc(body.position, 1, 1.1);
     }
 
@@ -1137,7 +1137,7 @@ export class CombatEngine {
     if (this.fireEngine.checkOilFireOverlap(body.position.x, body.position.z) && bot.oilFireCooldown <= 0) {
       bot.burnTimer = 1.6;
       bot.oilFireCooldown = 0.7;
-      this._applyDamage(bot, 8, 'OIL FIRE KO', true);
+      this._applyDamage(bot, 6, 'OIL FIRE KO', true);
     }
 
     bot.displayHp += (bot.hp - bot.displayHp) * Math.min(1, dt * 6);
@@ -1190,7 +1190,7 @@ export class CombatEngine {
       this._emitSparks({ x: bp.x, y: 0.45, z: bp.z }, { x: 0, y: 1, z: 0 }, 1.5, 130, null, bot.stats.armorMaterial);
       this.audio.playImpact(1.8, true, 'steel', this._panFor(bp.x));
       this.cameraRig.addShake(0.65);
-      this._applyDamage(bot, 28, 'PULVERIZER KO');
+      this._applyDamage(bot, 20, 'PULVERIZER KO');
       this.onCallout?.(bp, 'HAMMER SLAM!', 'crit');
     }
 
@@ -1211,7 +1211,7 @@ export class CombatEngine {
       if (saw.state !== 'ACTIVE' || saw.rise < 0.45) continue;
       this._vortices.push({ x: saw.pos.x, z: saw.pos.z, radius: 2.2, strength: 20.0 });
       if (Math.hypot(bp.x - saw.pos.x, bp.z - saw.pos.z) < saw.radius + 0.65 && bp.y < 1.1) {
-        this._applyDamage(bot, 32 * dt, 'KILLSAW KO');
+        this._applyDamage(bot, 22 * dt, 'KILLSAW KO');
         const kickX = (Math.random() - 0.5) * 6, kickZ = (Math.random() - 0.5) * 6;
         bot.body.velocity.x += kickX * dt * 8; bot.body.velocity.z += kickZ * dt * 8;
         bot.body.velocity.y = Math.max(bot.body.velocity.y, 4.2);
@@ -1230,7 +1230,7 @@ export class CombatEngine {
     for (const vent of this.arena.flameVents) {
       if (vent.state !== 'ACTIVE') continue;
       if (Math.hypot(bp.x - vent.pos.x, bp.z - vent.pos.z) < vent.radius + 0.45 && bp.y < 3.6) {
-        this._applyDamage(bot, 26 * dt, 'FLAME VENT KO', true);
+        this._applyDamage(bot, 18 * dt, 'FLAME VENT KO', true);
         bot.burnTimer = 1.2;
         if (bot.ventCalloutCd <= 0) {
           bot.ventCalloutCd = 1.25;
