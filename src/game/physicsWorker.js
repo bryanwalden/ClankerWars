@@ -27,7 +27,7 @@ self.onmessage = async (event) => {
     const S = msg.arenaHalf || 11.0;
 
     // Floor + 4 BattleBox walls + ceiling
-    world.createCollider(RAPIER.ColliderDesc.cuboid(S + 2, 0.5, S + 2).setTranslation(0, -0.5, 0));
+    world.createCollider(RAPIER.ColliderDesc.cuboid(S + 2, 0.5, S + 2).setTranslation(0, -0.5, 0).setFriction(0.02));
     world.createCollider(RAPIER.ColliderDesc.cuboid(S + 2, 4.5, 1).setTranslation(0, 4.5, -(S + 1)));
     world.createCollider(RAPIER.ColliderDesc.cuboid(S + 2, 4.5, 1).setTranslation(0, 4.5, S + 1));
     world.createCollider(RAPIER.ColliderDesc.cuboid(1, 4.5, S + 2).setTranslation(-(S + 1), 4.5, 0));
@@ -39,14 +39,14 @@ self.onmessage = async (event) => {
       const desc = RAPIER.RigidBodyDesc.dynamic()
         .setTranslation(cfg.x, cfg.y, cfg.z)
         .setRotation(cfg.quat)
-        .setLinearDamping(0.25)
-        .setAngularDamping(0.5);
+        .setLinearDamping(0.04)
+        .setAngularDamping(0.2);
       const rb = world.createRigidBody(desc);
       world.createCollider(
         RAPIER.ColliderDesc.cuboid(cfg.halfX, cfg.halfY, cfg.halfZ)
           .setMass(cfg.mass)
           .setRestitution(0.28)
-          .setFriction(0.32),
+          .setFriction(0.02),
         rb,
       );
       bodies[cfg.id] = rb;

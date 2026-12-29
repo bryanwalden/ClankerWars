@@ -133,7 +133,7 @@ export class CombatEngine {
     const botMat = new CANNON.Material('bot');
     const floorMat = new CANNON.Material('floor');
     const wallMat = new CANNON.Material('wall');
-    this.world.addContactMaterial(new CANNON.ContactMaterial(botMat, floorMat, { friction: 0.22, restitution: 0.14 }));
+    this.world.addContactMaterial(new CANNON.ContactMaterial(botMat, floorMat, { friction: 0.015, restitution: 0.14 }));
     this.world.addContactMaterial(new CANNON.ContactMaterial(botMat, wallMat, { friction: 0.2, restitution: 0.35 }));
     this.world.addContactMaterial(new CANNON.ContactMaterial(botMat, botMat, { friction: 0.16, restitution: 0.32 }));
 
@@ -174,8 +174,8 @@ export class CombatEngine {
     const body = new CANNON.Body({
       mass: Math.max(38, stats.weight),
       material,
-      linearDamping: 0.08,
-      angularDamping: 0.28,
+      linearDamping: 0.03,
+      angularDamping: 0.15,
       position: new CANNON.Vec3(spawnX, spec.halfY + 0.06, 0),
     });
     body.addShape(new CANNON.Box(new CANNON.Vec3(spec.halfX, spec.halfY, spec.halfZ)), new CANNON.Vec3(0, 0, 0));
@@ -219,12 +219,12 @@ export class CombatEngine {
       if (this.koTriggered) return;
       const impactSpeed = Math.abs(e.contact.getImpactVelocityAlongNormal());
       if (e.body.userData?.botId === 'p2') this._handleBotPairImpact(e.contact, impactSpeed);
-      else if (e.body.userData?.isWall && impactSpeed > 8.2) this._handleWallSlam(this.bots.p1, e.contact, impactSpeed);
+      else if (e.body.userData?.isWall && impactSpeed > 13.5) this._handleWallSlam(this.bots.p1, e.contact, impactSpeed);
     });
     this.bots.p2.body.addEventListener('collide', (e) => {
       if (this.koTriggered) return;
       const impactSpeed = Math.abs(e.contact.getImpactVelocityAlongNormal());
-      if (e.body.userData?.isWall && impactSpeed > 8.2) this._handleWallSlam(this.bots.p2, e.contact, impactSpeed);
+      if (e.body.userData?.isWall && impactSpeed > 13.5) this._handleWallSlam(this.bots.p2, e.contact, impactSpeed);
     });
   }
 
@@ -396,7 +396,7 @@ export class CombatEngine {
   _handleWallSlam(bot, contact, impactSpeed) {
     if (bot.wallHitCd > 0) return;
     bot.wallHitCd = 0.28;
-    const dmg = Math.min(15, Math.max(5, (impactSpeed - 7.2) * 1.35));
+    const dmg = Math.min(16, Math.max(5, (impactSpeed - 12.0) * 1.25));
     const cp = { x: bot.body.position.x + contact.ri.x, y: Math.max(0.35, bot.body.position.y + contact.ri.y), z: bot.body.position.z + contact.ri.z };
     const normal = { x: -contact.ni.x, y: -contact.ni.y, z: -contact.ni.z };
     this.arena.crackWallPanel(cp);
@@ -723,29 +723,29 @@ export class CombatEngine {
 
       const fwdSpeed = body.velocity.x * nfx + body.velocity.z * nfz;
       const sideSpeed = body.velocity.x * nrx + body.velocity.z * nrz;
-      const speedCap = stats.topSpeed * (bot.isBoosting ? 1.48 : 1.0) * magDrag;
+      const speedCap = stats.topSpeed * (bot.isBoosting ? 1.55 : 1.0) * magDrag;
 
       // Weapon unbalance wobble vibration
       const wobble = bot.weaponUnbalanced && bot.weaponCharge > 0.3 ? Math.sin(this.matchElapsed * 42) * 1.4 : 0;
 
       if (Math.abs(input.throttle) > 0.05) {
         const target = input.throttle * speedCap;
-        const accel = (stats.traction * 24.0 * gripMul) * (bot.isBoosting ? 1.5 : 1.0);
+        const accel = (stats.traction * 54.0 * gripMul) * (bot.isBoosting ? 1.6 : 1.0);
         const dv = Math.max(-accel * dt, Math.min(accel * dt, target - fwdSpeed));
         body.velocity.x += nfx * dv;
         body.velocity.z += nfz * dv;
       } else {
-        const damp = Math.exp(-3.4 * gripMul * dt);
+        const damp = Math.exp(-4.8 * gripMul * dt);
         body.velocity.x -= nfx * fwdSpeed * (1 - damp);
         body.velocity.z -= nfz * fwdSpeed * (1 - damp);
       }
 
       // Omni-Wheel Strafe support
       if (stats.canStrafe && Math.abs(input.strafe) > 0.05) {
-        body.velocity.x += nrx * input.strafe * 9.5 * dt;
-        body.velocity.z += nrz * input.strafe * 9.5 * dt;
+        body.velocity.x += nrx * input.strafe * 18.0 * dt;
+        body.velocity.z += nrz * input.strafe * 18.0 * dt;
       } else {
-        const sideDamp = Math.exp(-7.5 * stats.traction * gripMul * dt);
+        const sideDamp = Math.exp(-9.5 * stats.traction * gripMul * dt);
         body.velocity.x -= nrx * sideSpeed * (1 - sideDamp);
         body.velocity.z -= nrz * sideSpeed * (1 - sideDamp);
       }
@@ -770,7 +770,7 @@ export class CombatEngine {
       // Gyroscopic torque resists sharp turns & tilts chassis on vertical discs
       const gyroResist = stats.weapon.type === 'spinner' ? 1.0 - bot.weaponCharge * stats.gyroMul * 0.25 : 1.0;
       const targetYaw = -steerCmd * steerSign * stats.turnRate * gyroResist + wobble * 0.35;
-      body.angularVelocity.y += (targetYaw - body.angularVelocity.y) * Math.min(1, dt * 11.5);
+      body.angularVelocity.y += (targetYaw - body.angularVelocity.y) * Math.min(1, dt * 18.0);
       if (stats.gyroMul > 0.4 && Math.abs(input.steer) > 0.25 && bot.weaponCharge > 0.5) {
         body.angularVelocity.z += input.steer * bot.weaponCharge * stats.gyroMul * dt * 2.1;
       }
@@ -1148,7 +1148,7 @@ export class CombatEngine {
     for (const bot of [this.bots.p1, this.bots.p2]) {
       const v = bot.body.velocity;
       const spd = Math.hypot(v.x, v.y, v.z);
-      if (spd > 28.0) { const s = 28.0 / spd; v.x *= s; v.y *= s; v.z *= s; }
+      if (spd > 36.0) { const s = 36.0 / spd; v.x *= s; v.y *= s; v.z *= s; }
       bot.visual.root.position.copy(bot.body.position);
       bot.visual.root.quaternion.copy(bot.body.quaternion);
       bot.visual.root.updateMatrixWorld(true);
