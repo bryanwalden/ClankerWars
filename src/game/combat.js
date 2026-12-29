@@ -3,6 +3,7 @@ import * as CANNON from 'cannon-es';
 import { computeBotStats } from '../config/parts.js';
 import { buildBotVisuals } from './botBuilder.js';
 import { computeJudgesScorecard } from './modes.js';
+import { ARENA_CEILING } from './arena.js';
 
 const MATCH_DURATION = 180;
 
@@ -133,11 +134,13 @@ export class CombatEngine {
     const botMat = new CANNON.Material('bot');
     const floorMat = new CANNON.Material('floor');
     const wallMat = new CANNON.Material('wall');
+    const ceilingMat = new CANNON.Material('ceiling');
     this.world.addContactMaterial(new CANNON.ContactMaterial(botMat, floorMat, { friction: 0.0, restitution: 0.14 }));
-    this.world.addContactMaterial(new CANNON.ContactMaterial(botMat, wallMat, { friction: 0.2, restitution: 0.35 }));
+    this.world.addContactMaterial(new CANNON.ContactMaterial(botMat, wallMat, { friction: 0.04, restitution: 0.30 }));
+    this.world.addContactMaterial(new CANNON.ContactMaterial(botMat, ceilingMat, { friction: 0.0, restitution: 0.25 }));
     this.world.addContactMaterial(new CANNON.ContactMaterial(botMat, botMat, { friction: 0.16, restitution: 0.32 }));
 
-    this.arena.attachPhysicsBodies(this.world, wallMat, floorMat);
+    this.arena.attachPhysicsBodies(this.world, wallMat, floorMat, ceilingMat);
     this.arena.resetHazards();
 
     this.bots.p1 = this._createBot('p1', p1Config, botMat, -6.5, -Math.PI / 2);
@@ -593,7 +596,7 @@ export class CombatEngine {
     this.sparkEngine.emitShockwaveDust(tipPos, 4.8);
 
     this._up.set(0, 1, 0).applyQuaternion(bot.visual.root.quaternion);
-    if (this._up.y < 0.45) {
+    if (this._up.y < 0.45 && bot.body.position.y < 1.35) {
       bot.body.applyImpulse(new CANNON.Vec3(0, bot.body.mass * 8.5, 0));
       bot.body.angularVelocity.set((Math.random() - 0.5) * 6, 0, (Math.random() - 0.5) * 6);
     }
@@ -782,9 +785,10 @@ export class CombatEngine {
       for (const w of bot.visual.wheelMeshes) w.rotation.x -= fwdSpeed * dt * 3.8;
     }
 
-    // Srimech manual or automatic recovery (fast Auto-Self-Righting in Low-Stimulus mode!)
+    // Srimech manual or automatic recovery (ground-only so airborne bots never boost into ceiling!)
     const autoRightLimit = this.lowStimulus ? 0.6 : stats.srimechTime;
-    if (this._up.y < 0.35 && !stats.invertible) {
+    const nearFloor = body.position.y < 1.35 && Math.abs(body.velocity.y) < 3.5;
+    if (this._up.y < 0.35 && !stats.invertible && nearFloor) {
       bot.flippedTimer += dt;
       if (input.srimechPressed || bot.flippedTimer > autoRightLimit) {
         bot.flippedTimer = 0;
@@ -1133,7 +1137,8 @@ export class CombatEngine {
       }
     }
 
-    this.world.step(1 / 60, simDt, 3);
+    simDt = Math.min(0.05, simDt);
+    this.world.step(1 / 60, simDt, 6);
     if (this.workerEnabled && this.worker && this.workerReady) {
       this.worker.postMessage({
         type: 'STEP',
@@ -1147,9 +1152,27 @@ export class CombatEngine {
 
     for (const bot of [this.bots.p1, this.bots.p2]) {
       const v = bot.body.velocity;
+      const pos = bot.body.position;
+      if (v.y > 18.5) v.y = 18.5;
       const spd = Math.hypot(v.x, v.y, v.z);
-      if (spd > 44.0) { const s = 44.0 / spd; v.x *= s; v.y *= s; v.z *= s; }
-      bot.visual.root.position.copy(bot.body.position);
+      if (spd > 26.0) { const s = 26.0 / spd; v.x *= s; v.y *= s; v.z *= s; }
+
+      // Unconditional impenetrable BattleBox bounds (prevents wall/ceiling tunneling & sticking)
+      const spec = bot.visual.colliderSpec;
+      const maxXZ = this.arena.halfSize - Math.max(spec.halfX, spec.halfZ) * 0.92;
+      const maxY = ARENA_CEILING - Math.max(spec.halfY, 0.55);
+      if (pos.x > maxXZ) { pos.x = maxXZ; if (v.x > 0) v.x = -Math.max(1.5, Math.abs(v.x) * 0.35); }
+      else if (pos.x < -maxXZ) { pos.x = -maxXZ; if (v.x < 0) v.x = Math.max(1.5, Math.abs(v.x) * 0.35); }
+      if (pos.z > maxXZ) { pos.z = maxXZ; if (v.z > 0) v.z = -Math.max(1.5, Math.abs(v.z) * 0.35); }
+      else if (pos.z < -maxXZ) { pos.z = -maxXZ; if (v.z < 0) v.z = Math.max(1.5, Math.abs(v.z) * 0.35); }
+      if (pos.y > maxY) { pos.y = maxY; v.y = -Math.max(3.5, Math.abs(v.y) * 0.35); }
+      const inOpenPit = this.arena.pitState === 'OPEN'
+        && Math.abs(pos.x - this.arena.pitPos.x) < this.arena.pitHalf - 0.25
+        && Math.abs(pos.z - this.arena.pitPos.z) < this.arena.pitHalf - 0.25;
+      const minY = spec.halfY * 0.65;
+      if (!inOpenPit && pos.y < minY) { pos.y = minY; if (v.y < 0) v.y = 0; }
+
+      bot.visual.root.position.copy(pos);
       bot.visual.root.quaternion.copy(bot.body.quaternion);
       bot.visual.root.updateMatrixWorld(true);
     }

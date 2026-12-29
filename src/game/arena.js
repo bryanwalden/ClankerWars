@@ -12,6 +12,7 @@ import {
 } from '../engine/textures.js';
 
 export const ARENA_HALF = 11.0;
+export const ARENA_CEILING = 5.6;
 const MAX_DEBRIS = 220;
 
 const THEME_LIGHTING = {
@@ -675,28 +676,34 @@ export class Arena {
     return 'HAZARD TRIGGERED!';
   }
 
-  attachPhysicsBodies(world, wallMaterial, floorMaterial) {
+  attachPhysicsBodies(world, wallMaterial, floorMaterial, ceilingMaterial = wallMaterial) {
     const floorBody = new CANNON.Body({ type: CANNON.Body.STATIC, material: floorMaterial, shape: new CANNON.Plane() });
     floorBody.quaternion.setFromEuler(-Math.PI / 2, 0, 0);
     world.addBody(floorBody);
     this.floorBody = floorBody;
 
-    const wallThickness = 2.0;
-    const wallHeight = 9.0;
+    const wallThickness = 4.0;
+    const wallHeight = 12.0;
     const S = this.halfSize;
     for (const def of [
-      { pos: [0, wallHeight / 2, -(S + wallThickness / 2)], half: [S + wallThickness, wallHeight / 2, wallThickness / 2] },
-      { pos: [0, wallHeight / 2, S + wallThickness / 2], half: [S + wallThickness, wallHeight / 2, wallThickness / 2] },
-      { pos: [-(S + wallThickness / 2), wallHeight / 2, 0], half: [wallThickness / 2, wallHeight / 2, S + wallThickness] },
-      { pos: [S + wallThickness / 2, wallHeight / 2, 0], half: [wallThickness / 2, wallHeight / 2, S + wallThickness] },
+      { pos: [0, 5.0, -(S + wallThickness / 2)], half: [S + wallThickness, wallHeight / 2, wallThickness / 2] },
+      { pos: [0, 5.0, S + wallThickness / 2], half: [S + wallThickness, wallHeight / 2, wallThickness / 2] },
+      { pos: [-(S + wallThickness / 2), 5.0, 0], half: [wallThickness / 2, wallHeight / 2, S + wallThickness] },
+      { pos: [S + wallThickness / 2, 5.0, 0], half: [wallThickness / 2, wallHeight / 2, S + wallThickness] },
     ]) {
       const body = new CANNON.Body({ type: CANNON.Body.STATIC, material: wallMaterial, shape: new CANNON.Box(new CANNON.Vec3(...def.half)), position: new CANNON.Vec3(...def.pos) });
       body.userData = { isWall: true };
       world.addBody(body);
     }
 
-    const ceiling = new CANNON.Body({ type: CANNON.Body.STATIC, material: wallMaterial, shape: new CANNON.Plane(), position: new CANNON.Vec3(0, 7.6, 0) });
-    ceiling.quaternion.setFromEuler(Math.PI / 2, 0, 0);
+    const ceilingHalfY = 2.0;
+    const ceiling = new CANNON.Body({
+      type: CANNON.Body.STATIC,
+      material: ceilingMaterial,
+      shape: new CANNON.Box(new CANNON.Vec3(S + wallThickness, ceilingHalfY, S + wallThickness)),
+      position: new CANNON.Vec3(0, ARENA_CEILING + ceilingHalfY, 0),
+    });
+    ceiling.userData = { isCeiling: true };
     world.addBody(ceiling);
   }
 

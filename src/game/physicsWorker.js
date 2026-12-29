@@ -26,13 +26,13 @@ self.onmessage = async (event) => {
     world = new RAPIER.World({ x: 0.0, y: -23.0, z: 0.0 });
     const S = msg.arenaHalf || 11.0;
 
-    // Floor + 4 BattleBox walls + ceiling
-    world.createCollider(RAPIER.ColliderDesc.cuboid(S + 2, 0.5, S + 2).setTranslation(0, -0.5, 0).setFriction(0.0));
-    world.createCollider(RAPIER.ColliderDesc.cuboid(S + 2, 4.5, 1).setTranslation(0, 4.5, -(S + 1)));
-    world.createCollider(RAPIER.ColliderDesc.cuboid(S + 2, 4.5, 1).setTranslation(0, 4.5, S + 1));
-    world.createCollider(RAPIER.ColliderDesc.cuboid(1, 4.5, S + 2).setTranslation(-(S + 1), 4.5, 0));
-    world.createCollider(RAPIER.ColliderDesc.cuboid(1, 4.5, S + 2).setTranslation(S + 1, 4.5, 0));
-    world.createCollider(RAPIER.ColliderDesc.cuboid(S + 2, 0.5, S + 2).setTranslation(0, 8.1, 0));
+    // Floor + 4 thick overlapping BattleBox walls + solid zero-friction ceiling
+    world.createCollider(RAPIER.ColliderDesc.cuboid(S + 4, 0.5, S + 4).setTranslation(0, -0.5, 0).setFriction(0.0));
+    world.createCollider(RAPIER.ColliderDesc.cuboid(S + 4, 6.0, 2.0).setTranslation(0, 5.0, -(S + 2)).setFriction(0.04));
+    world.createCollider(RAPIER.ColliderDesc.cuboid(S + 4, 6.0, 2.0).setTranslation(0, 5.0, S + 2).setFriction(0.04));
+    world.createCollider(RAPIER.ColliderDesc.cuboid(2.0, 6.0, S + 4).setTranslation(-(S + 2), 5.0, 0).setFriction(0.04));
+    world.createCollider(RAPIER.ColliderDesc.cuboid(2.0, 6.0, S + 4).setTranslation(S + 2, 5.0, 0).setFriction(0.04));
+    world.createCollider(RAPIER.ColliderDesc.cuboid(S + 4, 2.0, S + 4).setTranslation(0, 7.6, 0).setFriction(0.0));
 
     bodies = {};
     for (const cfg of msg.bots) {
