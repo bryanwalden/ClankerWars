@@ -27,7 +27,7 @@ self.onmessage = async (event) => {
     const S = msg.arenaHalf || 11.0;
 
     // Floor + 4 BattleBox walls + ceiling
-    world.createCollider(RAPIER.ColliderDesc.cuboid(S + 2, 0.5, S + 2).setTranslation(0, -0.5, 0).setFriction(0.02));
+    world.createCollider(RAPIER.ColliderDesc.cuboid(S + 2, 0.5, S + 2).setTranslation(0, -0.5, 0).setFriction(0.0));
     world.createCollider(RAPIER.ColliderDesc.cuboid(S + 2, 4.5, 1).setTranslation(0, 4.5, -(S + 1)));
     world.createCollider(RAPIER.ColliderDesc.cuboid(S + 2, 4.5, 1).setTranslation(0, 4.5, S + 1));
     world.createCollider(RAPIER.ColliderDesc.cuboid(1, 4.5, S + 2).setTranslation(-(S + 1), 4.5, 0));

@@ -133,7 +133,7 @@ export class CombatEngine {
     const botMat = new CANNON.Material('bot');
     const floorMat = new CANNON.Material('floor');
     const wallMat = new CANNON.Material('wall');
-    this.world.addContactMaterial(new CANNON.ContactMaterial(botMat, floorMat, { friction: 0.015, restitution: 0.14 }));
+    this.world.addContactMaterial(new CANNON.ContactMaterial(botMat, floorMat, { friction: 0.0, restitution: 0.14 }));
     this.world.addContactMaterial(new CANNON.ContactMaterial(botMat, wallMat, { friction: 0.2, restitution: 0.35 }));
     this.world.addContactMaterial(new CANNON.ContactMaterial(botMat, botMat, { friction: 0.16, restitution: 0.32 }));
 
