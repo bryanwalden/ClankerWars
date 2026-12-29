@@ -219,12 +219,12 @@ export class CombatEngine {
       if (this.koTriggered) return;
       const impactSpeed = Math.abs(e.contact.getImpactVelocityAlongNormal());
       if (e.body.userData?.botId === 'p2') this._handleBotPairImpact(e.contact, impactSpeed);
-      else if (e.body.userData?.isWall && impactSpeed > 13.5) this._handleWallSlam(this.bots.p1, e.contact, impactSpeed);
+      else if (e.body.userData?.isWall && impactSpeed > 17.5) this._handleWallSlam(this.bots.p1, e.contact, impactSpeed);
     });
     this.bots.p2.body.addEventListener('collide', (e) => {
       if (this.koTriggered) return;
       const impactSpeed = Math.abs(e.contact.getImpactVelocityAlongNormal());
-      if (e.body.userData?.isWall && impactSpeed > 13.5) this._handleWallSlam(this.bots.p2, e.contact, impactSpeed);
+      if (e.body.userData?.isWall && impactSpeed > 17.5) this._handleWallSlam(this.bots.p2, e.contact, impactSpeed);
     });
   }
 
@@ -396,7 +396,7 @@ export class CombatEngine {
   _handleWallSlam(bot, contact, impactSpeed) {
     if (bot.wallHitCd > 0) return;
     bot.wallHitCd = 0.28;
-    const dmg = Math.min(16, Math.max(5, (impactSpeed - 12.0) * 1.25));
+    const dmg = Math.min(16, Math.max(5, (impactSpeed - 16.0) * 1.15));
     const cp = { x: bot.body.position.x + contact.ri.x, y: Math.max(0.35, bot.body.position.y + contact.ri.y), z: bot.body.position.z + contact.ri.z };
     const normal = { x: -contact.ni.x, y: -contact.ni.y, z: -contact.ni.z };
     this.arena.crackWallPanel(cp);
@@ -694,7 +694,7 @@ export class CombatEngine {
     if (stats.ferrous) {
       for (const ms of this.arena.magStrips) {
         if (ms.active && Math.abs(body.position.x) < ms.halfW && Math.abs(body.position.z - ms.z) < ms.halfD) {
-          magDrag = 0.56;
+          magDrag = 0.78;
           break;
         }
       }
@@ -730,7 +730,7 @@ export class CombatEngine {
 
       if (Math.abs(input.throttle) > 0.05) {
         const target = input.throttle * speedCap;
-        const accel = (stats.traction * 54.0 * gripMul) * (bot.isBoosting ? 1.6 : 1.0);
+        const accel = (stats.traction * 82.0 * gripMul) * (bot.isBoosting ? 1.65 : 1.0);
         const dv = Math.max(-accel * dt, Math.min(accel * dt, target - fwdSpeed));
         body.velocity.x += nfx * dv;
         body.velocity.z += nfz * dv;
@@ -770,7 +770,7 @@ export class CombatEngine {
       // Gyroscopic torque resists sharp turns & tilts chassis on vertical discs
       const gyroResist = stats.weapon.type === 'spinner' ? 1.0 - bot.weaponCharge * stats.gyroMul * 0.25 : 1.0;
       const targetYaw = -steerCmd * steerSign * stats.turnRate * gyroResist + wobble * 0.35;
-      body.angularVelocity.y += (targetYaw - body.angularVelocity.y) * Math.min(1, dt * 18.0);
+      body.angularVelocity.y += (targetYaw - body.angularVelocity.y) * Math.min(1, dt * 24.0);
       if (stats.gyroMul > 0.4 && Math.abs(input.steer) > 0.25 && bot.weaponCharge > 0.5) {
         body.angularVelocity.z += input.steer * bot.weaponCharge * stats.gyroMul * dt * 2.1;
       }
@@ -1148,7 +1148,7 @@ export class CombatEngine {
     for (const bot of [this.bots.p1, this.bots.p2]) {
       const v = bot.body.velocity;
       const spd = Math.hypot(v.x, v.y, v.z);
-      if (spd > 36.0) { const s = 36.0 / spd; v.x *= s; v.y *= s; v.z *= s; }
+      if (spd > 44.0) { const s = 44.0 / spd; v.x *= s; v.y *= s; v.z *= s; }
       bot.visual.root.position.copy(bot.body.position);
       bot.visual.root.quaternion.copy(bot.body.quaternion);
       bot.visual.root.updateMatrixWorld(true);

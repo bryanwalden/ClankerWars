@@ -1,5 +1,5 @@
 const CONTROLS_KEY = 'clanker_wars_controls_v1';
-const DEADZONE = 0.16;
+const DEADZONE = 0.12;
 
 export const DEFAULT_BINDINGS = {
   p1: {
@@ -63,7 +63,7 @@ export class InputManager {
     this.primaryBuffer = { p1: 0, p2: 0 };
     this.smoothSteer = { p1: 0, p2: 0 };
     this.combatActive = false;
-    this.analogCurve = 1.45;
+    this.analogCurve = 1.15;
     this.keyboardAssist = true;
     this.captureCallback = null;
     this.touchState = { throttle: 0, steer: 0, primary: false, secondary: false, srimech: false };

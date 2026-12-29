@@ -26,7 +26,15 @@ import { TouchControlsUI } from './ui/touch.js';
 // Register optional Service Worker for offline repeat visits (HTTP/HTTPS only)
 if ('serviceWorker' in navigator && /^https?:/.test(window.location.protocol)) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('./sw.js').catch(() => {});
+    let refreshing = false;
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (refreshing) return;
+      refreshing = true;
+      window.location.reload();
+    });
+    navigator.serviceWorker.register('./sw.js').then((reg) => {
+      reg.update().catch(() => {});
+    }).catch(() => {});
   });
 }
 

@@ -13,8 +13,8 @@ export const CHASSIS_OPTIONS = [
     shortName: 'TRACKED',
     desc: 'High torque tank treads. Maximum grip and armor bonus.',
     weight: 42,
-    topSpeed: 15.5,
-    turnRate: 3.6,
+    topSpeed: 21.0,
+    turnRate: 4.6,
     armor: 30,
     traction: 1.35,
     spinUpBonus: 0,
@@ -27,8 +27,8 @@ export const CHASSIS_OPTIONS = [
     shortName: '4-WHEEL',
     desc: 'Balanced armored drivetrain with nimble cornering.',
     weight: 26,
-    topSpeed: 19.5,
-    turnRate: 4.5,
+    topSpeed: 25.5,
+    turnRate: 5.6,
     armor: 15,
     traction: 1.15,
     spinUpBonus: 0,
@@ -41,8 +41,8 @@ export const CHASSIS_OPTIONS = [
     shortName: '2-WHEEL',
     desc: 'Ultra-fast agile wedge platform with quicker weapon spin-up.',
     weight: 10,
-    topSpeed: 23.5,
-    turnRate: 5.8,
+    topSpeed: 30.0,
+    turnRate: 6.8,
     armor: 0,
     traction: 1.0,
     spinUpBonus: 0.15,
@@ -306,7 +306,7 @@ export const DEFAULT_SETTINGS = {
   drsEnabled: true,
   workerPhysics: false,
   keyboardAssist: true,
-  analogCurve: 1.45,
+  analogCurve: 1.15,
   debugHud: false,
   broadcastHud: false,
   announcerEnabled: true,
@@ -391,10 +391,10 @@ export function computeBotStats(config) {
 
   const weightSpeedPenalty = (weight - 78) * 0.04;
   const topSpeed = Math.max(
-    11.0,
-    Math.min(28.5, (b.chassis.topSpeed + b.armor.topSpeedMod - weightSpeedPenalty - overCapPenalty) * b.weightClass.speedScale),
+    15.0,
+    Math.min(34.0, (b.chassis.topSpeed + b.armor.topSpeedMod - weightSpeedPenalty - overCapPenalty) * b.weightClass.speedScale),
   );
-  const turnRate = Math.max(2.8, Math.min(7.2, (b.chassis.turnRate - (weight - 85) * 0.011) * (b.wheelStyle.canStrafe ? 1.15 : 1.0)));
+  const turnRate = Math.max(3.4, Math.min(8.2, (b.chassis.turnRate - (weight - 85) * 0.011) * (b.wheelStyle.canStrafe ? 1.15 : 1.0)));
 
   const spinUpBase = b.weapon.spinUpTime * (1 - b.chassis.spinUpBonus) * b.toothGeom.spinUpMul * (1.18 - lipoNorm * 0.34);
   const spinUpTime = Math.max(0.42, spinUpBase);
@@ -450,7 +450,7 @@ export function computeBotStats(config) {
     ...b,
     ratings: {
       weight: Math.round(Math.min(100, Math.max(12, (weight / Math.max(1, b.weightClass.capKg)) * 100))),
-      speed: Math.round(Math.min(100, Math.max(15, ((topSpeed - 11) / 17.5) * 100))),
+      speed: Math.round(Math.min(100, Math.max(15, ((topSpeed - 15) / 19) * 100))),
       spinUp: Math.round(Math.min(100, Math.max(18, ((2.8 - spinUpTime) / 2.3) * 100))),
       armor: Math.round(Math.min(100, Math.max(18, ((maxHp - 95) / 165) * 100))),
       fuel: Math.round(Math.min(100, Math.max(20, (fuelMax / 150) * 100))),
