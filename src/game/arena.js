@@ -202,22 +202,25 @@ export class Arena {
       wearPlane.position.set(0, 2.66, -0.02);
       g.add(wearPlane);
 
-      // Fictional bot-part Sponsor Banners along upper perimeter walls (muted matte metal)
-      const bannerPositions = sideIdx % 2 === 0 ? [-5.5, 5.5] : [0];
-      bannerPositions.forEach((bx, bIdx) => {
-        const bannerTex = createSponsorBannerTexture(sideIdx * 2 + bIdx);
-        const banner = new THREE.Mesh(
-          new THREE.PlaneGeometry(6.2, 1.48),
-          new THREE.MeshStandardMaterial({ map: bannerTex, color: '#7c8591', roughness: 0.78, metalness: 0.2, side: THREE.DoubleSide }),
-        );
-        banner.position.set(bx, 5.15, -0.18);
-        g.add(banner);
-      });
+      // Keep the camera-facing front wall (+Z, sideIdx === 1) clear of banners and backdrop planes
+      if (sideIdx !== 1) {
+        // Fictional bot-part Sponsor Banners along upper perimeter walls (muted matte metal)
+        const bannerPositions = sideIdx === 0 ? [-5.5, 5.5] : [0];
+        bannerPositions.forEach((bx, bIdx) => {
+          const bannerTex = createSponsorBannerTexture(sideIdx * 2 + bIdx);
+          const banner = new THREE.Mesh(
+            new THREE.PlaneGeometry(6.2, 1.48),
+            new THREE.MeshStandardMaterial({ map: bannerTex, color: '#7c8591', roughness: 0.78, metalness: 0.2, side: THREE.DoubleSide }),
+          );
+          banner.position.set(bx, 5.15, -0.18);
+          g.add(banner);
+        });
 
-      // Dark matte outer warehouse enclosure wall behind the fence
-      const backWall = new THREE.Mesh(new THREE.PlaneGeometry(S + 14, 14), warehouseBackdropMat);
-      backWall.position.set(0, 5.5, -4.8);
-      g.add(backWall);
+        // Dark matte outer warehouse enclosure wall behind the fence
+        const backWall = new THREE.Mesh(new THREE.PlaneGeometry(S + 14, 14), warehouseBackdropMat);
+        backWall.position.set(0, 5.5, -4.8);
+        g.add(backWall);
+      }
 
       const postStep = S / 6;
       for (let i = 0; i <= 6; i++) {
