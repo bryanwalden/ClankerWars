@@ -5,6 +5,7 @@ const themedFloorCache = new Map();
 const crackedGlassCache = new Map();
 let hazardStripeCache = null;
 let wallGlassCache = null;
+let rustedWallCache = null;
 let fireSpriteCache = null;
 let smokeSpriteCache = null;
 let arenaAtlasCache = null;
@@ -116,10 +117,10 @@ export function createArenaAtlas(maxAnisotropy = 8) {
 }
 
 const THEME_PALETTES = {
-  industrial: { base: [35, 39, 46], tread: 'rgba(135,148,166,0.24)', seam: '#0f1216', rust: false, grid: null, seed: 1337 },
-  scrapyard: { base: [50, 39, 30], tread: 'rgba(165,126,88,0.26)', seam: '#1a110a', rust: true, grid: null, seed: 2441 },
-  foundry: { base: [34, 24, 22], tread: 'rgba(205,112,62,0.25)', seam: '#1a0904', rust: true, grid: 'rgba(255,95,25,0.22)', seed: 3557 },
-  cyber: { base: [16, 22, 34], tread: 'rgba(65,195,235,0.2)', seam: '#060912', rust: false, grid: 'rgba(36,214,255,0.34)', seed: 4663 },
+  industrial: { base: [22, 25, 30], tread: 'rgba(150,164,182,0.26)', seam: '#090b0e', rust: true, grid: null, seed: 1337 },
+  scrapyard: { base: [36, 28, 21], tread: 'rgba(155,118,82,0.26)', seam: '#140d07', rust: true, grid: null, seed: 2441 },
+  foundry: { base: [24, 17, 15], tread: 'rgba(190,104,58,0.25)', seam: '#140602', rust: true, grid: 'rgba(255,95,25,0.18)', seed: 3557 },
+  cyber: { base: [11, 16, 25], tread: 'rgba(56,170,210,0.2)', seam: '#05070e', rust: false, grid: 'rgba(36,214,255,0.24)', seed: 4663 },
 };
 
 export function createThemedFloorTextures(themeId = 'industrial', maxAnisotropy = 8) {
@@ -142,7 +143,7 @@ export function createThemedFloorTextures(themeId = 'industrial', maxAnisotropy 
   cCtx.fillRect(0, 0, size, size);
   bCtx.fillStyle = '#555555';
   bCtx.fillRect(0, 0, size, size);
-  rCtx.fillStyle = key === 'cyber' ? '#484848' : '#707070';
+  rCtx.fillStyle = key === 'cyber' ? '#585858' : '#969696';
   rCtx.fillRect(0, 0, size, size);
 
   const plateSize = size / 4;
@@ -207,7 +208,7 @@ export function createThemedFloorTextures(themeId = 'industrial', maxAnisotropy 
       bCtx.save();
       bCtx.translate(cx, cy);
       bCtx.rotate(angle);
-      bCtx.fillStyle = '#d4d4d4';
+      bCtx.fillStyle = '#e4e4e4';
       bCtx.beginPath();
       bCtx.ellipse(0, 0, 9.5, 2.8, 0, 0, Math.PI * 2);
       bCtx.fill();
@@ -216,7 +217,7 @@ export function createThemedFloorTextures(themeId = 'industrial', maxAnisotropy 
       rCtx.save();
       rCtx.translate(cx, cy);
       rCtx.rotate(angle);
-      rCtx.fillStyle = '#383838';
+      rCtx.fillStyle = '#282828';
       rCtx.beginPath();
       rCtx.ellipse(0, 0, 9.5, 2.8, 0, 0, Math.PI * 2);
       rCtx.fill();
@@ -224,19 +225,25 @@ export function createThemedFloorTextures(themeId = 'industrial', maxAnisotropy 
     }
   }
 
-  // Scorch & rust patches
+  // Scorch, grime, oil & rust patches
   for (let i = 0; i < (pal.rust ? 28 : 14); i++) {
     const sx = rng() * size;
     const sy = rng() * size;
     const rad = 36 + rng() * 110;
-    const isRust = pal.rust && rng() < 0.65;
+    const isRust = pal.rust && rng() < (key === 'industrial' ? 0.36 : 0.65);
     const grad = cCtx.createRadialGradient(sx, sy, 4, sx, sy, rad);
-    grad.addColorStop(0, isRust ? 'rgba(130, 58, 22, 0.44)' : 'rgba(10, 8, 7, 0.5)');
+    grad.addColorStop(0, isRust ? 'rgba(98, 44, 18, 0.34)' : 'rgba(6, 5, 5, 0.56)');
     grad.addColorStop(1, 'rgba(0,0,0,0)');
     cCtx.fillStyle = grad;
     cCtx.beginPath();
     cCtx.arc(sx, sy, rad, 0, Math.PI * 2);
     cCtx.fill();
+    if (!isRust) {
+      rCtx.fillStyle = 'rgba(42, 42, 42, 0.32)';
+      rCtx.beginPath();
+      rCtx.arc(sx, sy, rad * 0.55, 0, Math.PI * 2);
+      rCtx.fill();
+    }
   }
 
   // Gouge scratches
@@ -260,9 +267,9 @@ export function createThemedFloorTextures(themeId = 'industrial', maxAnisotropy 
   }
 
   const bundle = {
-    map: configureTexture(colorCanvas, { color: true, repeatX: 5, repeatY: 5, maxAnisotropy }),
-    bumpMap: configureTexture(bumpCanvas, { repeatX: 5, repeatY: 5, maxAnisotropy }),
-    roughnessMap: configureTexture(roughCanvas, { repeatX: 5, repeatY: 5, maxAnisotropy }),
+    map: configureTexture(colorCanvas, { color: true, repeatX: 6, repeatY: 6, maxAnisotropy }),
+    bumpMap: configureTexture(bumpCanvas, { repeatX: 6, repeatY: 6, maxAnisotropy }),
+    roughnessMap: configureTexture(roughCanvas, { repeatX: 6, repeatY: 6, maxAnisotropy }),
   };
   themedFloorCache.set(key, bundle);
   return bundle;
@@ -281,7 +288,7 @@ export function createHazardStripeTexture(maxAnisotropy = 4) {
   const ctx = canvas.getContext('2d');
   ctx.fillStyle = '#181a1e';
   ctx.fillRect(0, 0, w, h);
-  ctx.fillStyle = '#d99a0f';
+  ctx.fillStyle = '#be8814';
   const stripeW = 46;
   for (let x = -h; x < w + h; x += stripeW * 2) {
     ctx.beginPath();
@@ -292,12 +299,12 @@ export function createHazardStripeTexture(maxAnisotropy = 4) {
     ctx.closePath();
     ctx.fill();
   }
-  for (let i = 0; i < 420; i++) {
-    ctx.fillStyle = rng() > 0.35 ? 'rgba(20,22,26,0.36)' : 'rgba(190,195,200,0.16)';
+  for (let i = 0; i < 460; i++) {
+    ctx.fillStyle = rng() > 0.3 ? 'rgba(14,16,20,0.44)' : 'rgba(180,185,190,0.14)';
     const r = 1 + rng() * 5;
     ctx.fillRect(rng() * w, rng() * h, r, r * (0.4 + rng()));
   }
-  hazardStripeCache = configureTexture(canvas, { color: true, repeatX: 3, repeatY: 1, maxAnisotropy });
+  hazardStripeCache = configureTexture(canvas, { color: true, repeatX: 5, repeatY: 1, maxAnisotropy });
   return hazardStripeCache;
 }
 
@@ -315,11 +322,11 @@ export function createWeatheredMetalTextures(weatheringLevel = 30, maxAnisotropy
   const bCtx = bumpCanvas.getContext('2d');
   const rCtx = roughCanvas.getContext('2d');
 
-  cCtx.fillStyle = '#eceff3';
+  cCtx.fillStyle = '#bcc4ce';
   cCtx.fillRect(0, 0, size, size);
   bCtx.fillStyle = '#808080';
   bCtx.fillRect(0, 0, size, size);
-  const baseRough = Math.round(62 + wFactor * 60);
+  const baseRough = Math.round(92 + wFactor * 64);
   rCtx.fillStyle = `rgb(${baseRough},${baseRough},${baseRough})`;
   rCtx.fillRect(0, 0, size, size);
 
@@ -331,7 +338,7 @@ export function createWeatheredMetalTextures(weatheringLevel = 30, maxAnisotropy
     cCtx.lineTo(size, y);
     cCtx.stroke();
   }
-  cCtx.strokeStyle = 'rgba(40,44,52,0.34)';
+  cCtx.strokeStyle = 'rgba(20,24,30,0.48)';
   cCtx.lineWidth = 3;
   cCtx.strokeRect(2, 2, size - 4, size - 4);
   bCtx.strokeStyle = '#404040';
@@ -393,17 +400,67 @@ export function createWeatheredMetalTextures(weatheringLevel = 30, maxAnisotropy
   return bundle;
 }
 
-export function createWallGlassTexture() {
-  if (wallGlassCache) return wallGlassCache;
-  const size = 256;
-  const rng = mulberry32(7711);
-  const canvas = makeCanvas(size, size);
+export function createRustedSteelWallTexture(maxAnisotropy = 4) {
+  if (rustedWallCache) return rustedWallCache;
+  const w = 512;
+  const h = 256;
+  const rng = mulberry32(6109);
+  const canvas = makeCanvas(w, h);
   const ctx = canvas.getContext('2d');
-  ctx.fillStyle = 'rgba(130,165,200,0.08)';
+
+  ctx.fillStyle = '#1b1f25';
+  ctx.fillRect(0, 0, w, h);
+
+  // Vertical corrugated panel ribs & seams
+  for (let x = 0; x < w; x += 64) {
+    ctx.fillStyle = 'rgba(10, 12, 16, 0.52)';
+    ctx.fillRect(x, 0, 4, h);
+    ctx.fillStyle = 'rgba(95, 106, 120, 0.14)';
+    ctx.fillRect(x + 4, 0, 3, h);
+    ctx.fillStyle = 'rgba(14, 17, 22, 0.25)';
+    ctx.fillRect(x + 30, 0, 6, h);
+    // Rivet rows
+    for (let y = 18; y < h; y += 36) {
+      ctx.fillStyle = 'rgba(115, 124, 138, 0.35)';
+      ctx.beginPath();
+      ctx.arc(x + 12, y, 2.2, 0, Math.PI * 2);
+      ctx.arc(x + 56, y, 2.2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  // Subtle weathered rust streaks
+  for (let i = 0; i < 42; i++) {
+    const sx = rng() * w;
+    const sy = rng() * h * 0.65;
+    const sw = 6 + rng() * 24;
+    const sh = 40 + rng() * 140;
+    const grad = ctx.createLinearGradient(sx, sy, sx, sy + sh);
+    grad.addColorStop(0, 'rgba(92, 42, 18, 0.35)');
+    grad.addColorStop(1, 'rgba(92, 42, 18, 0)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(sx, sy, sw, sh);
+  }
+
+  // Grime gradient along bottom edge
+  const grime = ctx.createLinearGradient(0, h * 0.55, 0, h);
+  grime.addColorStop(0, 'rgba(6, 7, 9, 0)');
+  grime.addColorStop(1, 'rgba(6, 7, 9, 0.72)');
+  ctx.fillStyle = grime;
+  ctx.fillRect(0, h * 0.55, w, h * 0.45);
+
+  rustedWallCache = configureTexture(canvas, { color: true, repeatX: 4, repeatY: 1, maxAnisotropy });
+  return rustedWallCache;
+}
+
+function drawChainLinkMesh(ctx, size) {
+  ctx.fillStyle = 'rgba(10,13,18,0.16)';
   ctx.fillRect(0, 0, size, size);
-  ctx.strokeStyle = 'rgba(165,190,220,0.22)';
-  ctx.lineWidth = 1.2;
-  for (let i = -size; i < size * 2; i += 32) {
+  const step = 16;
+  // Dark shadow wire pass
+  ctx.strokeStyle = 'rgba(18,22,28,0.82)';
+  ctx.lineWidth = 2.6;
+  for (let i = -size; i < size * 2; i += step) {
     ctx.beginPath();
     ctx.moveTo(i, 0);
     ctx.lineTo(i + size, size);
@@ -413,18 +470,37 @@ export function createWallGlassTexture() {
     ctx.lineTo(i + size, 0);
     ctx.stroke();
   }
-  for (let i = 0; i < 40; i++) {
-    const x = rng() * size;
-    const y = rng() * size;
-    const a = rng() * Math.PI * 2;
-    const len = 6 + rng() * 32;
-    ctx.strokeStyle = `rgba(220,232,245,${0.06 + rng() * 0.14})`;
+  // Metallic steel wire core
+  ctx.strokeStyle = 'rgba(112,122,136,0.78)';
+  ctx.lineWidth = 1.5;
+  for (let i = -size; i < size * 2; i += step) {
     ctx.beginPath();
-    ctx.moveTo(x, y);
-    ctx.lineTo(x + Math.cos(a) * len, y + Math.sin(a) * len);
+    ctx.moveTo(i, 0);
+    ctx.lineTo(i + size, size);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(i, size);
+    ctx.lineTo(i + size, 0);
     ctx.stroke();
   }
-  wallGlassCache = configureTexture(canvas, { color: true, repeatX: 1, repeatY: 1.5 });
+  // Fine specular glint edge
+  ctx.strokeStyle = 'rgba(185,196,210,0.28)';
+  ctx.lineWidth = 0.7;
+  for (let i = -size; i < size * 2; i += step) {
+    ctx.beginPath();
+    ctx.moveTo(i - 0.6, 0);
+    ctx.lineTo(i + size - 0.6, size);
+    ctx.stroke();
+  }
+}
+
+export function createWallGlassTexture() {
+  if (wallGlassCache) return wallGlassCache;
+  const size = 256;
+  const canvas = makeCanvas(size, size);
+  const ctx = canvas.getContext('2d');
+  drawChainLinkMesh(ctx, size);
+  wallGlassCache = configureTexture(canvas, { color: true, repeatX: 3.5, repeatY: 2.2 });
   return wallGlassCache;
 }
 
@@ -436,26 +512,12 @@ export function createCrackedGlassTexture(crackLevel = 1) {
   const rng = mulberry32(8800 + lvl * 17);
   const canvas = makeCanvas(size, size);
   const ctx = canvas.getContext('2d');
-  ctx.fillStyle = 'rgba(130,165,200,0.12)';
-  ctx.fillRect(0, 0, size, size);
-  // Base safety mesh
-  ctx.strokeStyle = 'rgba(165,190,220,0.18)';
-  ctx.lineWidth = 1;
-  for (let i = -size; i < size * 2; i += 32) {
-    ctx.beginPath();
-    ctx.moveTo(i, 0);
-    ctx.lineTo(i + size, size);
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.moveTo(i, size);
-    ctx.lineTo(i + size, 0);
-    ctx.stroke();
-  }
+  drawChainLinkMesh(ctx, size);
 
   // Spiderweb impact fractures
   const cx = 128 + (rng() - 0.5) * 40;
   const cy = 155 + (rng() - 0.5) * 35;
-  ctx.strokeStyle = `rgba(235,248,255,${0.55 + lvl * 0.12})`;
+  ctx.strokeStyle = `rgba(220,235,248,${0.52 + lvl * 0.12})`;
   const rays = 6 + lvl * 5;
   for (let i = 0; i < rays; i++) {
     const a = (i / rays) * Math.PI * 2 + (rng() - 0.5) * 0.25;
@@ -480,7 +542,7 @@ export function createCrackedGlassTexture(crackLevel = 1) {
     ctx.stroke();
   }
 
-  const tex = configureTexture(canvas, { color: true });
+  const tex = configureTexture(canvas, { color: true, repeatX: 3.5, repeatY: 2.2 });
   crackedGlassCache.set(lvl, tex);
   return tex;
 }
@@ -749,6 +811,10 @@ export function createSponsorBannerTexture(index = 0) {
   ctx.fillStyle = s.accent;
   ctx.font = '700 20px monospace';
   ctx.fillText(s.sub, w * 0.54, h * 0.78);
+
+  // Industrial grime overlay so banners sit naturally in the dark warehouse
+  ctx.fillStyle = 'rgba(8, 11, 16, 0.36)';
+  ctx.fillRect(0, 0, w, h);
 
   const tex = configureTexture(canvas, { color: true, repeatX: 1, repeatY: 1 });
   tex.wrapS = THREE.ClampToEdgeWrapping;

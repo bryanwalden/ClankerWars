@@ -273,9 +273,9 @@ export const DEFAULT_CONFIGS = {
     decal: 'hazard',
     decalNumber: '01',
     decalText: 'APEX',
-    chassisColor: '#c9342b',
-    accentColor: '#ffaa1d',
-    weathering: 30,
+    chassisColor: '#76808c',
+    accentColor: '#d99a18',
+    weathering: 45,
   },
   p2: {
     name: 'SAWBREAKER',
@@ -292,9 +292,9 @@ export const DEFAULT_CONFIGS = {
     decal: 'skull',
     decalNumber: '88',
     decalText: 'CRUSH',
-    chassisColor: '#2563a8',
-    accentColor: '#38e8ff',
-    weathering: 45,
+    chassisColor: '#3a414c',
+    accentColor: '#e0a419',
+    weathering: 55,
   },
 };
 

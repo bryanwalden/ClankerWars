@@ -42,12 +42,12 @@ function makeSpinRingMaterial(colorHex) {
       void main() {
         vec2 p = vUv - 0.5;
         float r = length(p);
-        float ring = smoothstep(0.39, 0.42, r) * (1.0 - smoothstep(0.47, 0.50, r));
+        float ring = smoothstep(0.445, 0.46, r) * (1.0 - smoothstep(0.485, 0.50, r));
         if (ring < 0.02) discard;
         float angle = (atan(p.y, p.x) + 3.14159265) / 6.2831853;
         float fill = step(angle, uProgress);
-        vec3 col = mix(vec3(0.18, 0.22, 0.28), mix(uColor, vec3(2.8, 1.3, 0.2), uProgress), fill);
-        float alpha = mix(0.22, 0.85, fill) * ring;
+        vec3 col = mix(vec3(0.12, 0.15, 0.20), mix(uColor * 0.75, vec3(0.95, 0.62, 0.18), uProgress), fill);
+        float alpha = mix(0.06, 0.34, fill) * ring;
         gl_FragColor = vec4(col, alpha);
       }
     `,
@@ -91,25 +91,25 @@ export function buildBotVisuals(config, { playerTag = 'p1', maxAnisotropy = 4, s
   const rearScale = 1.0 + (thick.rear - 5) * 0.025;
 
   const armorMat = new THREE.MeshStandardMaterial({
-    color: new THREE.Color(config.chassisColor || '#c9342b'),
+    color: new THREE.Color(config.chassisColor || '#76808c'),
     map: weathered.map,
     bumpMap: weathered.bumpMap,
-    bumpScale: 0.02 + wNorm * 0.025,
+    bumpScale: 0.03 + wNorm * 0.03,
     roughnessMap: weathered.roughnessMap,
-    metalness: 0.72 - wNorm * 0.18,
-    roughness: 0.34 + wNorm * 0.34,
+    metalness: 0.76 - wNorm * 0.16,
+    roughness: 0.40 + wNorm * 0.34,
   });
 
   const accentMat = new THREE.MeshStandardMaterial({
-    color: new THREE.Color(config.accentColor || '#ffaa1d'),
+    color: new THREE.Color(config.accentColor || '#d99a18'),
     map: weathered.map,
     roughnessMap: weathered.roughnessMap,
-    metalness: 0.65,
-    roughness: 0.28 + wNorm * 0.25,
+    metalness: 0.62,
+    roughness: 0.38 + wNorm * 0.28,
   });
 
-  const darkSteelMat = new THREE.MeshStandardMaterial({ color: '#262b33', roughness: 0.45, metalness: 0.85 });
-  const brightSteelMat = new THREE.MeshStandardMaterial({ color: '#b8c3d1', roughness: 0.24, metalness: 0.94 });
+  const darkSteelMat = new THREE.MeshStandardMaterial({ color: '#1b1f26', roughness: 0.56, metalness: 0.84 });
+  const brightSteelMat = new THREE.MeshStandardMaterial({ color: '#8f99a6', roughness: 0.30, metalness: 0.92 });
 
   // Wheel tire appearance varies by wheelStyle
   const ws = config.wheelStyle || 'foamFilled';
@@ -120,20 +120,20 @@ export function buildBotVisuals(config, { playerTag = 'p1', maxAnisotropy = 4, s
   });
 
   const weaponGlowMat = new THREE.MeshStandardMaterial({
-    color: new THREE.Color(config.accentColor || '#ffaa1d'),
+    color: new THREE.Color(config.accentColor || '#d99a18'),
     emissive: new THREE.Color('#ff5510'),
-    emissiveIntensity: 0.1,
-    roughness: 0.22,
-    metalness: 0.9,
+    emissiveIntensity: 0.04,
+    roughness: 0.28,
+    metalness: 0.88,
   });
 
   const idColor = playerTag === 'p1' ? '#24d6ff' : '#ff2e54';
   const ledMat = new THREE.MeshStandardMaterial({
     color: idColor,
     emissive: idColor,
-    emissiveIntensity: 2.3,
-    roughness: 0.2,
-    metalness: 0.1,
+    emissiveIntensity: 0.95,
+    roughness: 0.25,
+    metalness: 0.15,
     toneMapped: false,
   });
 
@@ -361,12 +361,12 @@ export function buildBotVisuals(config, { playerTag = 'p1', maxAnisotropy = 4, s
     }
   }
 
-  // Diegetic Player Health LED strips (shifted green -> yellow -> red during combat)
-  const ledTop = new THREE.Mesh(new THREE.BoxGeometry(1.06, 0.06, 0.12), ledMat);
-  ledTop.position.set(0, 0.49, 0.72);
+  // Compact diegetic Player Health LED indicator pips (shifted green -> yellow -> red during combat)
+  const ledTop = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.035, 0.055), ledMat);
+  ledTop.position.set(0, 0.47, 0.72);
   root.add(ledTop);
   for (const side of [-1, 1]) {
-    const ledSide = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.07, 0.92), ledMat);
+    const ledSide = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.04, 0.32), ledMat);
     ledSide.position.set(side * 0.77 * sideScale, 0.37, 0.18);
     root.add(ledSide);
   }
@@ -474,7 +474,7 @@ export function buildBotVisuals(config, { playerTag = 'p1', maxAnisotropy = 4, s
     turret.position.set(0, 0.54, 0.05); turret.castShadow = true; root.add(turret);
     const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.13, 0.95, 12), new THREE.MeshStandardMaterial({ color: '#b88a44', metalness: 0.9, roughness: 0.3 }));
     barrel.rotation.x = Math.PI / 2; barrel.position.set(0, 0.58, -0.58); barrel.castShadow = true; root.add(barrel);
-    const pilot = new THREE.Mesh(new THREE.SphereGeometry(0.065, 10, 10), new THREE.MeshBasicMaterial({ color: new THREE.Color(1.4, 3.2, 7.5), toneMapped: false }));
+    const pilot = new THREE.Mesh(new THREE.SphereGeometry(0.045, 10, 10), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.9, 2.2, 5.2), toneMapped: false }));
     pilot.position.set(0, 0.58, -1.08); root.add(pilot);
     for (const sx of [-0.36, 0.36]) {
       const tank = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.68, 12), accentMat);

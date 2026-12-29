@@ -3,6 +3,7 @@ import * as CANNON from 'cannon-es';
 import {
   createThemedFloorTextures,
   createHazardStripeTexture,
+  createRustedSteelWallTexture,
   createWallGlassTexture,
   createCrackedGlassTexture,
   createFloorScorchCanvas,
@@ -14,10 +15,10 @@ export const ARENA_HALF = 11.0;
 const MAX_DEBRIS = 220;
 
 const THEME_LIGHTING = {
-  industrial: { bg: '#07090d', hemiSky: '#8ca8cf', hemiGnd: '#1d1816', key: '#eef4ff', rim: '#ff944d', neon: '#ff9d1a' },
-  scrapyard: { bg: '#110c08', hemiSky: '#d4b08a', hemiGnd: '#2b180e', key: '#ffe7c4', rim: '#d97228', neon: '#f59e0b' },
-  foundry: { bg: '#140805', hemiSky: '#ffaa70', hemiGnd: '#2b0e05', key: '#ffd9bd', rim: '#ff3b08', neon: '#ff5218' },
-  cyber: { bg: '#040814', hemiSky: '#68d5ff', hemiGnd: '#1a0a2e', key: '#ccf2ff', rim: '#ff2ef5', neon: '#24d6ff' },
+  industrial: { bg: '#06080b', hemiSky: '#4e6380', hemiGnd: '#111010', key: '#d6e3f5', rim: '#c46c36', neon: '#cc7a18' },
+  scrapyard: { bg: '#0c0805', hemiSky: '#8c6e50', hemiGnd: '#1c100a', key: '#e6caa2', rim: '#a8521d', neon: '#c98212' },
+  foundry: { bg: '#0e0503', hemiSky: '#b56e40', hemiGnd: '#1c0903', key: '#ebb894', rim: '#cc2f08', neon: '#d94514' },
+  cyber: { bg: '#03060f', hemiSky: '#3b8db0', hemiGnd: '#120820', key: '#99cde0', rim: '#b825b3', neon: '#1ca3cc' },
 };
 
 export class Arena {
@@ -75,16 +76,17 @@ export class Arena {
   _buildBattleBox(maxAnisotropy) {
     const floorTex = createThemedFloorTextures('industrial', maxAnisotropy);
     const hazardTex = createHazardStripeTexture(maxAnisotropy);
+    const rustedWallTex = createRustedSteelWallTexture(maxAnisotropy);
     const glassTex = createWallGlassTexture();
     const S = this.halfSize * 2;
 
     this.floorMat = new THREE.MeshStandardMaterial({
       map: floorTex.map,
       bumpMap: floorTex.bumpMap,
-      bumpScale: 0.045,
+      bumpScale: 0.068,
       roughnessMap: floorTex.roughnessMap,
-      metalness: 0.72,
-      roughness: 0.56,
+      metalness: 0.78,
+      roughness: 0.62,
     });
     const floor = new THREE.Mesh(new THREE.PlaneGeometry(S, S), this.floorMat);
     floor.rotation.x = -Math.PI / 2;
@@ -100,34 +102,36 @@ export class Arena {
     scarOverlay.position.y = 0.011;
     this.arenaGroup.add(scarOverlay);
 
-    // Center combat ring decals
-    this.ringMat = new THREE.MeshBasicMaterial({ color: '#ff9d1a', transparent: true, opacity: 0.45 });
+    // Subtle worn center combat ring decals
+    this.ringMat = new THREE.MeshBasicMaterial({ color: '#cc7a18', transparent: true, opacity: 0.14 });
     const ring = new THREE.Mesh(new THREE.RingGeometry(2.65, 2.86, 48).rotateX(-Math.PI / 2), this.ringMat);
     ring.position.y = 0.015;
     this.arenaGroup.add(ring);
 
     const outerRing = new THREE.Mesh(
       new THREE.RingGeometry(6.8, 6.94, 64).rotateX(-Math.PI / 2),
-      new THREE.MeshBasicMaterial({ color: '#9aa7b8', transparent: true, opacity: 0.22 }),
+      new THREE.MeshBasicMaterial({ color: '#6e7c8e', transparent: true, opacity: 0.08 }),
     );
     outerRing.position.y = 0.012;
     this.arenaGroup.add(outerRing);
 
-    // Starting boxes
+    // Starting boxes (subtle floor chalk lines)
     const makeStartBox = (x, color) => {
-      const box = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 3.2), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.14 }));
+      const box = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 3.2), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.04 }));
       box.rotation.x = -Math.PI / 2; box.position.set(x, 0.013, 0);
       this.arenaGroup.add(box);
-      const edges = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(3.2, 0.02, 3.2)), new THREE.LineBasicMaterial({ color, transparent: true, opacity: 0.6 }));
+      const edges = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(3.2, 0.02, 3.2)), new THREE.LineBasicMaterial({ color, transparent: true, opacity: 0.18 }));
       edges.position.set(x, 0.02, 0);
       this.arenaGroup.add(edges);
     };
     makeStartBox(-6.5, '#24d6ff');
     makeStartBox(6.5, '#ff2e54');
 
-    // Perimeter Hazard Kick-Plates + 16 Breakable Polycarbonate Wall Panels
-    const darkFrameMat = new THREE.MeshStandardMaterial({ color: '#1b2028', metalness: 0.85, roughness: 0.38 });
-    const kickMat = new THREE.MeshStandardMaterial({ map: hazardTex, metalness: 0.45, roughness: 0.55 });
+    // Perimeter Caution Curb + Rusted Steel Kick-Plate + Chain-Link Wire-Mesh Fence
+    const darkFrameMat = new THREE.MeshStandardMaterial({ color: '#14181f', metalness: 0.82, roughness: 0.52 });
+    const rustedWallMat = new THREE.MeshStandardMaterial({ map: rustedWallTex, metalness: 0.74, roughness: 0.72 });
+    const kickMat = new THREE.MeshStandardMaterial({ map: hazardTex, metalness: 0.42, roughness: 0.62 });
+    const warehouseBackdropMat = new THREE.MeshStandardMaterial({ color: '#090c11', roughness: 0.94, metalness: 0.25 });
 
     const wallSides = [
       { pos: [0, 0, -this.halfSize], rotY: 0 },
@@ -135,11 +139,11 @@ export class Arena {
       { pos: [-this.halfSize, 0, 0], rotY: Math.PI / 2 },
       { pos: [this.halfSize, 0, 0], rotY: -Math.PI / 2 },
     ];
-    this.beaconMat = new THREE.MeshStandardMaterial({ color: '#ff9d1a', emissive: '#ff6a00', emissiveIntensity: 1.9, toneMapped: false });
+    this.beaconMat = new THREE.MeshStandardMaterial({ color: '#cc7a18', emissive: '#ff6a00', emissiveIntensity: 0.85, toneMapped: false });
 
     // Instanced structural wall/floor bolts (single GPU draw call!)
     const boltGeo = new THREE.CylinderGeometry(0.06, 0.06, 0.08, 6);
-    const boltMat = new THREE.MeshStandardMaterial({ color: '#788496', metalness: 0.9, roughness: 0.3 });
+    const boltMat = new THREE.MeshStandardMaterial({ color: '#5b6675', metalness: 0.9, roughness: 0.35 });
     const boltCount = 80;
     const boltsMesh = new THREE.InstancedMesh(boltGeo, boltMat, boltCount);
     const dummy = new THREE.Object3D();
@@ -149,59 +153,78 @@ export class Arena {
       const g = new THREE.Group();
       g.position.set(...side.pos);
       g.rotation.y = side.rotY;
-      const kick = new THREE.Mesh(new THREE.BoxGeometry(S + 0.4, 0.78, 0.42), kickMat);
-      kick.position.set(0, 0.38, 0); kick.receiveShadow = true; kick.castShadow = true;
-      g.add(kick);
 
-      // 4 individual breakable polycarbonate panels per wall
+      // Low yellow/black caution curb at floor level
+      const curb = new THREE.Mesh(new THREE.BoxGeometry(S + 0.4, 0.24, 0.44), kickMat);
+      curb.position.set(0, 0.12, 0); curb.receiveShadow = true; curb.castShadow = true;
+      g.add(curb);
+
+      // Solid rusted steel lower barrier wall
+      const lowerWall = new THREE.Mesh(new THREE.BoxGeometry(S + 0.4, 0.84, 0.40), rustedWallMat);
+      lowerWall.position.set(0, 0.66, 0); lowerWall.receiveShadow = true; lowerWall.castShadow = true;
+      g.add(lowerWall);
+
+      // Horizontal steel mid-rail separating barrier wall & chain-link fence
+      const midRail = new THREE.Mesh(new THREE.BoxGeometry(S + 0.5, 0.12, 0.44), darkFrameMat);
+      midRail.position.set(0, 1.10, 0);
+      g.add(midRail);
+
+      // 4 individual breakable dark chain-link wire-mesh fence panels per wall
       const panelW = S / 4;
       for (let pi = 0; pi < 4; pi++) {
-        const mat = new THREE.MeshPhysicalMaterial({
-          color: '#88b4dc',
+        const mat = new THREE.MeshStandardMaterial({
+          color: '#8d98a6',
           map: glassTex,
           transparent: true,
-          opacity: 0.22,
-          roughness: 0.18,
-          metalness: 0.08,
+          opacity: 0.86,
+          roughness: 0.52,
+          metalness: 0.72,
           side: THREE.DoubleSide,
           depthWrite: false,
         });
-        const panel = new THREE.Mesh(new THREE.PlaneGeometry(panelW - 0.1, 3.25), mat);
-        panel.position.set(-S / 2 + panelW * (pi + 0.5), 2.38, -0.04);
+        const panel = new THREE.Mesh(new THREE.PlaneGeometry(panelW - 0.1, 3.05), mat);
+        panel.position.set(-S / 2 + panelW * (pi + 0.5), 2.66, -0.04);
         g.add(panel);
         this.glassPanels.push({ sideIdx, panelIdx: pi, mesh: panel, mat, crackLevel: 0 });
       }
 
       const rail = new THREE.Mesh(new THREE.BoxGeometry(S + 0.8, 0.28, 0.48), darkFrameMat);
-      rail.position.set(0, 4.05, 0); g.add(rail);
+      rail.position.set(0, 4.22, 0); g.add(rail);
 
-      // Accumulating polycarbonate spark-burn wear overlay panel
+      // Accumulating spark-burn wear overlay panel
       const wear = createWallWearCanvas();
       this.wallWearCanvases.push(wear);
       const wearPlane = new THREE.Mesh(
-        new THREE.PlaneGeometry(S, 3.25),
+        new THREE.PlaneGeometry(S, 3.05),
         new THREE.MeshBasicMaterial({ map: wear.texture, transparent: true, depthWrite: false, side: THREE.DoubleSide }),
       );
-      wearPlane.position.set(0, 2.38, -0.02);
+      wearPlane.position.set(0, 2.66, -0.02);
       g.add(wearPlane);
 
-      // Fictional bot-part Sponsor Banners along upper perimeter walls
+      // Fictional bot-part Sponsor Banners along upper perimeter walls (muted matte metal)
       const bannerPositions = sideIdx % 2 === 0 ? [-5.5, 5.5] : [0];
       bannerPositions.forEach((bx, bIdx) => {
         const bannerTex = createSponsorBannerTexture(sideIdx * 2 + bIdx);
         const banner = new THREE.Mesh(
           new THREE.PlaneGeometry(6.2, 1.48),
-          new THREE.MeshStandardMaterial({ map: bannerTex, roughness: 0.45, metalness: 0.25, side: THREE.DoubleSide }),
+          new THREE.MeshStandardMaterial({ map: bannerTex, color: '#7c8591', roughness: 0.78, metalness: 0.2, side: THREE.DoubleSide }),
         );
-        banner.position.set(bx, 4.92, -0.18);
+        banner.position.set(bx, 5.15, -0.18);
         g.add(banner);
       });
 
-      for (let x = -this.halfSize; x <= this.halfSize; x += 5.5) {
-        const beam = new THREE.Mesh(new THREE.BoxGeometry(0.32, 4.2, 0.42), darkFrameMat);
-        beam.position.set(x, 2.1, -0.2); beam.castShadow = true; g.add(beam);
+      // Dark matte outer warehouse enclosure wall behind the fence
+      const backWall = new THREE.Mesh(new THREE.PlaneGeometry(S + 14, 14), warehouseBackdropMat);
+      backWall.position.set(0, 5.5, -4.8);
+      g.add(backWall);
+
+      const postStep = S / 6;
+      for (let i = 0; i <= 6; i++) {
+        const x = -this.halfSize + i * postStep;
+        const beam = new THREE.Mesh(new THREE.BoxGeometry(0.18, 4.25, 0.26), darkFrameMat);
+        beam.position.set(x, 2.12, -0.16); beam.castShadow = true; g.add(beam);
         if (bi < boltCount) {
-          dummy.position.set(side.pos[0] + (sideIdx < 2 ? x : 0), 4.08, side.pos[2] + (sideIdx >= 2 ? x : 0));
+          dummy.position.set(side.pos[0] + (sideIdx < 2 ? x : 0), 4.24, side.pos[2] + (sideIdx >= 2 ? x : 0));
           dummy.updateMatrix();
           boltsMesh.setMatrixAt(bi++, dummy.matrix);
         }
@@ -227,7 +250,7 @@ export class Arena {
 
       const bumperMesh = new THREE.Mesh(
         new THREE.BoxGeometry(2.1, 0.62, 0.34),
-        new THREE.MeshStandardMaterial({ color: '#ff7714', emissive: '#ff3b00', emissiveIntensity: 0.45, roughness: 0.35, metalness: 0.6 }),
+        new THREE.MeshStandardMaterial({ color: '#9c4614', emissive: '#5a1e04', emissiveIntensity: 0.18, roughness: 0.48, metalness: 0.65 }),
       );
       bumperMesh.position.set(cx, 0.36, cz);
       bumperMesh.rotation.y = ang;
@@ -241,7 +264,7 @@ export class Arena {
       { pos: new THREE.Vector3(0, 0.45, this.halfSize - 0.35), action: 'sawBarrage', color: '#24d6ff' },
     ];
     for (const def of btnDefs) {
-      const mat = new THREE.MeshStandardMaterial({ color: def.color, emissive: def.color, emissiveIntensity: 2.1, toneMapped: false });
+      const mat = new THREE.MeshStandardMaterial({ color: def.color, emissive: def.color, emissiveIntensity: 0.95, toneMapped: false });
       const mesh = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.55, 0.28), mat);
       mesh.position.copy(def.pos);
       this.arenaGroup.add(mesh);
@@ -250,7 +273,7 @@ export class Arena {
 
     // ─── Magnetic Floor Strips (ferrous steel armor slowdown) ────────────────
     for (const sz of [-2.8, 2.8]) {
-      const mat = new THREE.MeshBasicMaterial({ color: '#28aaff', transparent: true, opacity: 0.26 });
+      const mat = new THREE.MeshBasicMaterial({ color: '#1c6fa3', transparent: true, opacity: 0.10 });
       const mesh = new THREE.Mesh(new THREE.PlaneGeometry(7.2, 1.3), mat);
       mesh.rotation.x = -Math.PI / 2; mesh.position.set(0, 0.014, sz);
       this.arenaGroup.add(mesh);
@@ -279,7 +302,7 @@ export class Arena {
     pitGroup.add(pitShaft);
     const pitGlow = new THREE.Mesh(
       new THREE.RingGeometry(1.6, 1.92, 4).rotateZ(Math.PI / 4).rotateX(-Math.PI / 2),
-      new THREE.MeshBasicMaterial({ color: '#ff3814', transparent: true, opacity: 0.75 }),
+      new THREE.MeshBasicMaterial({ color: '#cc2f10', transparent: true, opacity: 0.14 }),
     );
     pitGlow.position.y = 0.025;
     pitGroup.add(pitGlow);
@@ -297,7 +320,7 @@ export class Arena {
     hGroup.position.copy(this.hammerZonePos);
     const hZone = new THREE.Mesh(
       new THREE.RingGeometry(1.4, 2.0, 28).rotateX(-Math.PI / 2),
-      new THREE.MeshBasicMaterial({ color: '#ff2b2b', transparent: true, opacity: 0.45 }),
+      new THREE.MeshBasicMaterial({ color: '#b52222', transparent: true, opacity: 0.18 }),
     );
     hZone.position.y = 0.02;
     this.hammerZoneMat = hZone.material;
@@ -314,37 +337,51 @@ export class Arena {
     hGroup.add(this.hammerPivot);
     this.arenaGroup.add(hGroup);
 
-    // ─── Overhead Truss Light Rig & Sweeping Spotlights ──────────────────────
+    // ─── Overhead Warehouse Rafters, Stadium LED Banks & Moody Lighting ──────
     for (const tx of [-5.8, 5.8]) {
-      const truss = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.45, S + 2), darkFrameMat);
-      truss.position.set(tx, 9.2, 0); this.arenaGroup.add(truss);
+      const truss = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.42, S + 6), darkFrameMat);
+      truss.position.set(tx, 7.6, 0); this.arenaGroup.add(truss);
     }
-    for (const lx of [-5.8, 5.8]) {
-      for (const lz of [-5.5, 5.5]) {
-        const fMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.4, 1.55, 1.8), toneMapped: false });
-        const bar = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.14, 2.4), fMat);
-        bar.position.set(lx, 8.92, lz); this.arenaGroup.add(bar);
+    for (const rz of [-7.2, 0, 7.2]) {
+      const crossBeam = new THREE.Mesh(new THREE.BoxGeometry(S + 8, 0.34, 0.38), darkFrameMat);
+      crossBeam.position.set(0, 7.85, rz); this.arenaGroup.add(crossBeam);
+      // Angled steel rafters rising into dark warehouse ceiling
+      for (const side of [-1, 1]) {
+        const rafter = new THREE.Mesh(new THREE.BoxGeometry(10.5, 0.24, 0.26), darkFrameMat);
+        rafter.position.set(side * 6.2, 8.35, rz);
+        rafter.rotation.z = side * -0.14;
+        this.arenaGroup.add(rafter);
+      }
+    }
+    for (const lx of [-5.4, 0, 5.4]) {
+      for (const lz of [-7.2, 7.2]) {
+        const housing = new THREE.Mesh(new THREE.BoxGeometry(1.22, 0.22, 0.62), darkFrameMat);
+        housing.position.set(lx, 7.46, lz); this.arenaGroup.add(housing);
+        const fMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.7, 1.85, 2.1), toneMapped: false });
+        const face = new THREE.Mesh(new THREE.BoxGeometry(1.05, 0.08, 0.45), fMat);
+        face.position.set(lx, 7.35, lz); this.arenaGroup.add(face);
         this.fixtureMats.push({ mat: fMat, phase: lx * 1.7 + lz * 0.9 });
       }
     }
 
     for (const sx of [-6, 6]) {
-      const spot = new THREE.SpotLight(sx < 0 ? '#a8e4ff' : '#ffd29e', 45, 32, Math.PI / 7, 0.65, 1.3);
-      spot.position.set(sx, 8.8, 0);
+      const spot = new THREE.SpotLight(sx < 0 ? '#a8d4f0' : '#f0c496', 14, 28, Math.PI / 6.5, 0.75, 1.4);
+      spot.position.set(sx, 7.2, 0);
       this.arenaGroup.add(spot, spot.target);
       this.sweepers.push({ spot, phase: sx < 0 ? 0 : Math.PI });
     }
 
-    this.arenaHemi = new THREE.HemisphereLight('#8ca8cf', '#1d1816', 0.48);
+    this.arenaHemi = new THREE.HemisphereLight('#4e6380', '#111010', 0.20);
     this.arenaGroup.add(this.arenaHemi);
-    this.arenaKey = new THREE.DirectionalLight('#eef4ff', 1.45);
+    this.arenaKey = new THREE.DirectionalLight('#d6e3f5', 0.74);
     this.arenaKey.position.set(11, 20, 12);
     this.arenaKey.castShadow = true;
+    this.arenaKey.shadow.bias = -0.0005;
     this.arenaKey.shadow.mapSize.set(2048, 2048);
     this.arenaKey.shadow.camera.left = -15; this.arenaKey.shadow.camera.right = 15;
     this.arenaKey.shadow.camera.top = 15; this.arenaKey.shadow.camera.bottom = -15;
     this.arenaGroup.add(this.arenaKey);
-    this.arenaRim = new THREE.DirectionalLight('#ff944d', 0.52);
+    this.arenaRim = new THREE.DirectionalLight('#c46c36', 0.24);
     this.arenaRim.position.set(-14, 10, -14);
     this.arenaGroup.add(this.arenaRim);
 
@@ -483,42 +520,42 @@ export class Arena {
     const hazardTex = createHazardStripeTexture(maxAnisotropy);
     const studioFloor = new THREE.Mesh(
       new THREE.CircleGeometry(18, 48).rotateX(-Math.PI / 2),
-      new THREE.MeshStandardMaterial({ map: floorTex.map, bumpMap: floorTex.bumpMap, bumpScale: 0.02, roughnessMap: floorTex.roughnessMap, metalness: 0.78, roughness: 0.42 }),
+      new THREE.MeshStandardMaterial({ map: floorTex.map, bumpMap: floorTex.bumpMap, bumpScale: 0.035, roughnessMap: floorTex.roughnessMap, metalness: 0.76, roughness: 0.56 }),
     );
     studioFloor.position.y = -0.36; studioFloor.receiveShadow = true;
     this.garageGroup.add(studioFloor);
 
     this.turntable = new THREE.Group();
-    const deck = new THREE.Mesh(new THREE.CylinderGeometry(2.85, 3.15, 0.34, 48), new THREE.MeshStandardMaterial({ color: '#222831', metalness: 0.88, roughness: 0.32 }));
+    const deck = new THREE.Mesh(new THREE.CylinderGeometry(2.85, 3.15, 0.34, 48), new THREE.MeshStandardMaterial({ color: '#1b2028', metalness: 0.86, roughness: 0.42 }));
     deck.position.y = -0.17; deck.receiveShadow = true;
     this.turntable.add(deck);
     const rim = new THREE.Mesh(
       new THREE.TorusGeometry(2.86, 0.045, 10, 64).rotateX(Math.PI / 2),
-      new THREE.MeshStandardMaterial({ color: '#ff9e1c', emissive: '#ff6e12', emissiveIntensity: 1.8, toneMapped: false }),
+      new THREE.MeshStandardMaterial({ color: '#d98a18', emissive: '#ff6e12', emissiveIntensity: 0.95, toneMapped: false }),
     );
     rim.position.y = -0.02; this.turntable.add(rim);
-    const apron = new THREE.Mesh(new THREE.CylinderGeometry(3.2, 3.32, 0.14, 48, 1, true), new THREE.MeshStandardMaterial({ map: hazardTex, side: THREE.DoubleSide, roughness: 0.6 }));
+    const apron = new THREE.Mesh(new THREE.CylinderGeometry(3.2, 3.32, 0.14, 48, 1, true), new THREE.MeshStandardMaterial({ map: hazardTex, side: THREE.DoubleSide, roughness: 0.65 }));
     apron.position.y = -0.28; this.turntable.add(apron);
     this.garageGroup.add(this.turntable);
 
-    this.garageHemi = new THREE.HemisphereLight('#a6c2e8', '#1a1512', 0.55);
-    this.garageKey = new THREE.SpotLight('#ffffff', 95, 28, Math.PI / 4, 0.45, 1.4);
+    this.garageHemi = new THREE.HemisphereLight('#6f88a8', '#121010', 0.24);
+    this.garageKey = new THREE.SpotLight('#eef3fa', 46, 28, Math.PI / 4, 0.55, 1.4);
     this.garageKey.position.set(4.5, 8.5, 5.5); this.garageKey.castShadow = true;
-    this.garageCyanRim = new THREE.DirectionalLight('#2dd4ff', 1.15); this.garageCyanRim.position.set(-6, 4, -5);
-    this.garageWarmRim = new THREE.DirectionalLight('#ff7722', 0.9); this.garageWarmRim.position.set(6, 3, -4);
+    this.garageCyanRim = new THREE.DirectionalLight('#289ec4', 0.46); this.garageCyanRim.position.set(-6, 4, -5);
+    this.garageWarmRim = new THREE.DirectionalLight('#c46224', 0.42); this.garageWarmRim.position.set(6, 3, -4);
     this.garageGroup.add(this.garageHemi, this.garageKey, this.garageCyanRim, this.garageWarmRim);
   }
 
   setGarageLighting(preset = 'studio') {
     if (preset === 'arena') {
-      this.garageKey.color.set('#dcebff'); this.garageKey.intensity = 120;
-      this.garageCyanRim.color.set('#8aaeff'); this.garageWarmRim.color.set('#ffaa44');
+      this.garageKey.color.set('#dcebff'); this.garageKey.intensity = 54;
+      this.garageCyanRim.color.set('#6482b8'); this.garageWarmRim.color.set('#bf7a32');
     } else if (preset === 'forge') {
-      this.garageKey.color.set('#ffd0aa'); this.garageKey.intensity = 85;
-      this.garageCyanRim.color.set('#ff4510'); this.garageWarmRim.color.set('#ff881a');
+      this.garageKey.color.set('#ffd0aa'); this.garageKey.intensity = 40;
+      this.garageCyanRim.color.set('#bf3610'); this.garageWarmRim.color.set('#c46818');
     } else {
-      this.garageKey.color.set('#ffffff'); this.garageKey.intensity = 95;
-      this.garageCyanRim.color.set('#2dd4ff'); this.garageWarmRim.color.set('#ff7722');
+      this.garageKey.color.set('#eef3fa'); this.garageKey.intensity = 46;
+      this.garageCyanRim.color.set('#289ec4'); this.garageWarmRim.color.set('#c46224');
     }
   }
 
@@ -564,7 +601,7 @@ export class Arena {
     if (best && best.crackLevel < 3) {
       best.crackLevel++;
       best.mat.map = createCrackedGlassTexture(best.crackLevel);
-      best.mat.opacity = 0.28 + best.crackLevel * 0.08;
+      best.mat.opacity = 0.90 + best.crackLevel * 0.03;
       best.mat.needsUpdate = true;
     }
   }
@@ -593,7 +630,7 @@ export class Arena {
     for (const p of this.glassPanels) {
       p.crackLevel = 0;
       p.mat.map = cleanGlass;
-      p.mat.opacity = 0.22;
+      p.mat.opacity = 0.86;
       p.mat.needsUpdate = true;
     }
     const zero = new THREE.Matrix4().makeScale(0, 0, 0);
@@ -696,10 +733,10 @@ export class Arena {
     }
     for (const fm of this.fixtureMats) {
       if (this.lowStimulus) {
-        fm.mat.color.setRGB(1.3, 1.45, 1.65);
+        fm.mat.color.setRGB(1.55, 1.7, 1.9);
       } else {
         const flick = Math.sin(t * 31 + fm.phase) * Math.sin(t * 7.3 + fm.phase * 2) > 0.92 ? 0.55 : 0.95 + 0.08 * Math.sin(t * 3.1 + fm.phase);
-        fm.mat.color.setRGB(1.4 * flick, 1.55 * flick, 1.8 * flick);
+        fm.mat.color.setRGB(1.7 * flick, 1.85 * flick, 2.1 * flick);
       }
     }
     if (this.sandboxGroup.visible) {
@@ -716,7 +753,7 @@ export class Arena {
     const targetOpen = this.pitState === 'OPEN' ? 1 : 0;
     this.pitOpenProgress += (targetOpen - this.pitOpenProgress) * Math.min(1, dt * 2.6);
     this.pitDoor.position.x = this.pitOpenProgress * (this.pitHalf * 2.15);
-    this.pitGlowMat.opacity = this.pitState === 'WARNING' ? 0.35 + Math.abs(Math.sin(t * 14)) * 0.65 : this.pitState === 'OPEN' ? 0.95 : 0.2;
+    this.pitGlowMat.opacity = this.pitState === 'WARNING' ? 0.28 + Math.abs(Math.sin(t * 14)) * 0.42 : this.pitState === 'OPEN' ? 0.68 : 0.12;
 
     // Overhead Hammer Drop logic
     let botInHammer = false;
@@ -740,13 +777,13 @@ export class Arena {
         this.hammerPivot.rotation.z += (-0.85 - this.hammerPivot.rotation.z) * Math.min(1, dt * 2.4);
         if (this.hammerTimer <= 0) this.hammerState = 'IDLE';
       }
-      this.hammerZoneMat.opacity = this.hammerState === 'ARMING' ? 0.55 + Math.sin(t * 32) * 0.35 : 0.32;
+      this.hammerZoneMat.opacity = this.hammerState === 'ARMING' ? 0.36 + Math.sin(t * 32) * 0.22 : 0.16;
     }
 
     // Wall button cooldowns + corner bumper animations
     for (const b of this.wallButtons) {
       b.cooldown = Math.max(0, b.cooldown - dt);
-      b.mat.emissiveIntensity = b.cooldown > 0 ? 0.35 : 2.1;
+      b.mat.emissiveIntensity = b.cooldown > 0 ? 0.18 : 0.95;
     }
     for (const cb of this.cornerBumpers) {
       cb.kick = Math.max(0, cb.kick - dt * 5.0);
@@ -757,7 +794,7 @@ export class Arena {
     const magOn = Math.sin(t * 0.55) > -0.2;
     for (const ms of this.magStrips) {
       ms.active = magOn;
-      ms.mat.opacity = magOn ? 0.26 + Math.sin(t * 8) * 0.08 : 0.05;
+      ms.mat.opacity = magOn ? 0.11 + Math.sin(t * 8) * 0.03 : 0.03;
     }
 
     // Killsaws & Flame Vents

@@ -13,10 +13,10 @@ const MAT_MAP = { steel: 0, titanium: 1, magnesium: 2, aluminum: 3 };
 function createSparkNeedleGeometry() {
   const positions = new Float32Array([
     0, 0, 0.5,
-    0.022, 0, 0.05,
-    0, 0.022, 0.05,
-    -0.022, 0, 0.05,
-    0, -0.022, 0.05,
+    0.015, 0, 0.05,
+    0, 0.015, 0.05,
+    -0.015, 0, 0.05,
+    0, -0.015, 0.05,
     0, 0, -0.5,
   ]);
   const indices = [
@@ -110,10 +110,10 @@ export class SparkEngine {
     // Pooled impact strobe point lights
     this.flashLights = [];
     for (let i = 0; i < MAX_FLASH_LIGHTS; i++) {
-      const light = new THREE.PointLight('#ffd28a', 0, 16, 1.6);
+      const light = new THREE.PointLight('#ffca78', 0, 11, 1.8);
       light.position.set(0, -10, 0);
       scene.add(light);
-      this.flashLights.push({ light, timer: 0, duration: 0.12, peak: 26 });
+      this.flashLights.push({ light, timer: 0, duration: 0.12, peak: 16 });
     }
     this._flashCursor = 0;
 
@@ -211,7 +211,7 @@ export class SparkEngine {
     this.totalSparksSpawned++;
   }
 
-  triggerFlash(pos, intensity = 26, colorHex = '#ffcf7a', duration = 0.12) {
+  triggerFlash(pos, intensity = 16, colorHex = '#ffca78', duration = 0.12) {
     const slot = this.flashLights[this._flashCursor];
     this._flashCursor = (this._flashCursor + 1) % MAX_FLASH_LIGHTS;
     const eff = this.lowStimulus ? intensity * 0.22 : intensity;
@@ -223,7 +223,7 @@ export class SparkEngine {
     slot.light.intensity = eff;
   }
 
-  triggerShockwave(pos, maxScale = 4.2, colorRgb = [4.8, 2.4, 0.7], duration = 0.34) {
+  triggerShockwave(pos, maxScale = 4.2, colorRgb = [3.0, 1.4, 0.4], duration = 0.34) {
     const slot = this.shockwaves[this._ringCursor];
     this._ringCursor = (this._ringCursor + 1) % MAX_SHOCKWAVES;
     slot.mesh.position.set(pos.x, Math.max(0.08, pos.y * 0.45), pos.z);
@@ -321,13 +321,13 @@ export class SparkEngine {
     }
 
     const flashColor = matId === 1 ? '#cceeff' : matId === 2 ? '#ffffff' : matId === 3 ? '#ff9966' : intensity > 1.25 ? '#fff0d0' : '#ffb862';
-    this.triggerFlash(pos, Math.min(40, 16 + intensity * 18), flashColor, intensity > 1.25 ? 0.14 : 0.095);
+    this.triggerFlash(pos, Math.min(24, 10 + intensity * 11), flashColor, intensity > 1.25 ? 0.14 : 0.095);
 
     if (intensity >= 1.1) {
       this.triggerShockwave(
         pos,
         Math.min(6.0, 2.8 + intensity * 1.6),
-        matId === 1 ? [3.2, 5.2, 8.0] : intensity > 1.4 ? [6.2, 3.8, 1.5] : [4.6, 2.0, 0.45],
+        matId === 1 ? [2.2, 3.6, 5.2] : intensity > 1.4 ? [4.0, 2.4, 0.9] : [3.0, 1.4, 0.4],
         0.32,
       );
       this.emitShockwaveDust(pos, 3.2 + intensity * 1.4);
@@ -365,8 +365,8 @@ export class SparkEngine {
     this.emitImpactBurst(pos, { x: 0, y: 1, z: 0 }, 2.1, count, null, 'magnesium');
     this.emitElectricArc(pos, 4, 2.2);
     this.emitShockwaveDust(pos, 7.6);
-    this.triggerShockwave(pos, 8.2, [7.2, 3.2, 0.75], 0.58);
-    this.triggerFlash(pos, 48, '#ffae52', 0.35);
+    this.triggerShockwave(pos, 8.2, [4.6, 2.0, 0.5], 0.58);
+    this.triggerFlash(pos, 30, '#ffae52', 0.35);
     return count;
   }
 
@@ -475,7 +475,7 @@ export class SparkEngine {
       } else {
         dummyQuat.identity();
       }
-      const length = Math.max(0.08, Math.min(1.9, speed * 0.058 * this.stretchMul[i]));
+      const length = Math.max(0.08, Math.min(2.1, speed * 0.066 * this.stretchMul[i]));
       const width = this.thickness[i] * (1.0 - t * 0.55);
       dummyScale.set(width, width, length);
       dummyMat.compose(dummyPos, dummyQuat, dummyScale);

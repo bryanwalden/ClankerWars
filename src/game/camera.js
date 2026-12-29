@@ -138,14 +138,14 @@ export class CameraRig {
 
     if (focusWinner) {
       this._desiredLook.set(focusWinner.x, 0.55, focusWinner.z);
-      this._desiredPos.set(focusWinner.x + 5.8, 5.2, focusWinner.z + 7.2);
+      this._desiredPos.set(focusWinner.x + 4.4, 3.4, focusWinner.z + 5.6);
     } else {
       const mx = (p1Pos.x + p2Pos.x) * 0.5;
       const mz = (p1Pos.z + p2Pos.z) * 0.5;
       const sep = Math.hypot(p1Pos.x - p2Pos.x, p1Pos.z - p2Pos.z);
       const t = Math.max(0, Math.min(1, (sep - 3.5) / 14.5));
-      this._desiredLook.set(mx * 0.85, 0.35, mz * 0.85);
-      this._desiredPos.set(mx * 0.65, 8.8 + t * 6.8, mz * 0.45 + (11.4 + t * 9.8));
+      this._desiredLook.set(mx * 0.85, 0.62, mz * 0.85);
+      this._desiredPos.set(mx * 0.65, 4.6 + t * 4.8, mz * 0.45 + (8.6 + t * 8.4));
     }
     this.currentPos.lerp(this._desiredPos, Math.min(1, dt * 5.2));
     this.currentLook.lerp(this._desiredLook, Math.min(1, dt * 6.8));
@@ -176,8 +176,8 @@ export class CameraRig {
   }
 
   snapToCombat() {
-    this.currentPos.set(0, 13.5, 19.5);
-    this.currentLook.set(0, 0.35, 0);
+    this.currentPos.set(0, 6.2, 12.2);
+    this.currentLook.set(0, 0.62, 0);
     this.camera.position.copy(this.currentPos);
     this.camera.lookAt(this.currentLook);
   }

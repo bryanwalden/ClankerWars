@@ -165,7 +165,7 @@ export class GameRenderer {
     this.canvas = canvas;
     this.baseDprCap = 1.75;
     this.drsScale = 1.0;
-    this.baseBloomStrength = 1.35;
+    this.baseBloomStrength = 0.68;
     this.lowStimulus = false;
 
     const width = Math.max(1, window.innerWidth);
@@ -183,14 +183,14 @@ export class GameRenderer {
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.05;
+    this.renderer.toneMappingExposure = 0.80;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
 
     this.scene = new THREE.Scene();
-    this.scene.background = new THREE.Color('#07090d');
-    this.scene.fog = new THREE.FogExp2('#07090d', 0.011);
+    this.scene.background = new THREE.Color('#06080b');
+    this.scene.fog = new THREE.FogExp2('#06080b', 0.024);
 
-    this.camera = new THREE.PerspectiveCamera(48, width / height, 0.1, 140);
+    this.camera = new THREE.PerspectiveCamera(42, width / height, 0.1, 140);
     this.camP1 = new THREE.PerspectiveCamera(58, width * 0.5 / height, 0.1, 120);
     this.camP2 = new THREE.PerspectiveCamera(58, width * 0.5 / height, 0.1, 120);
     this.camera.position.set(0, 12, 18);
@@ -200,7 +200,7 @@ export class GameRenderer {
     const roomEnv = new RoomEnvironment();
     const envRT = pmrem.fromScene(roomEnv, 0.04);
     this.scene.environment = envRT.texture;
-    this.scene.environmentIntensity = 0.62;
+    this.scene.environmentIntensity = 0.16;
     this._envRT = envRT;
     roomEnv.dispose();
     pmrem.dispose();
@@ -221,7 +221,7 @@ export class GameRenderer {
     this.multiPass = new MultiViewRenderPass(this.scene, this.camera, this.camP1, this.camP2);
     this.composer.addPass(this.multiPass);
 
-    this.bloomPass = new UnrealBloomPass(new THREE.Vector2(width, height), 1.35, 0.52, 0.68);
+    this.bloomPass = new UnrealBloomPass(new THREE.Vector2(width, height), 0.68, 0.42, 0.92);
     this.composer.addPass(this.bloomPass);
 
     this.heatHazePass = new ShaderPass(HeatHazeShader);
@@ -259,8 +259,8 @@ export class GameRenderer {
 
   applyQualityPreset(preset) {
     this.baseBloomStrength = preset.bloomStrength;
-    this.bloomPass.strength = this.lowStimulus ? Math.min(0.55, preset.bloomStrength) : preset.bloomStrength;
-    this.bloomPass.threshold = this.lowStimulus ? 0.84 : 0.68;
+    this.bloomPass.strength = this.lowStimulus ? Math.min(0.42, preset.bloomStrength) : preset.bloomStrength;
+    this.bloomPass.threshold = this.lowStimulus ? 1.05 : 0.92;
     this.heatHazePass.enabled = preset.heatHaze && !this.lowStimulus;
     this.renderer.shadowMap.enabled = preset.shadowMap;
     this.baseDprCap = preset.dprCap;
@@ -269,8 +269,8 @@ export class GameRenderer {
 
   setLowStimulus(enabled) {
     this.lowStimulus = Boolean(enabled);
-    this.bloomPass.strength = this.lowStimulus ? Math.min(0.55, this.baseBloomStrength) : this.baseBloomStrength;
-    this.bloomPass.threshold = this.lowStimulus ? 0.84 : 0.68;
+    this.bloomPass.strength = this.lowStimulus ? Math.min(0.42, this.baseBloomStrength) : this.baseBloomStrength;
+    this.bloomPass.threshold = this.lowStimulus ? 1.05 : 0.92;
     if (this.lowStimulus) this.heatHazePass.enabled = false;
   }
 

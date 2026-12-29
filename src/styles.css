@@ -4,9 +4,9 @@
   :root {
     color-scheme: dark;
     --bg-void: #07090d;
-    --panel-bg: rgba(12, 16, 23, 0.84);
+    --panel-bg: rgba(11, 15, 22, 0.80);
     --panel-bg-solid: #10151d;
-    --panel-border: rgba(145, 168, 196, 0.24);
+    --panel-border: rgba(155, 175, 200, 0.28);
     --panel-border-hot: rgba(255, 152, 26, 0.65);
 
     --text-primary: #eef2f7;
@@ -113,7 +113,7 @@
 
 @layer components {
   .hazard-bar { block-size: 5px; inline-size: 100%; background: repeating-linear-gradient(-45deg, #e5a214 0 10px, #14161a 10px 20px); margin-block-end: 4px; }
-  .brand-lockup h1 { margin: 0; font-family: var(--font-display); font-size: clamp(1.4rem, 2.3vw, 2.1rem); font-weight: 900; letter-spacing: 0.08em; line-height: 1; text-shadow: 0 0 18px rgba(255, 118, 20, 0.45); }
+  .brand-lockup h1 { margin: 0; font-family: var(--font-display); font-size: clamp(1.4rem, 2.3vw, 2.1rem); font-weight: 900; letter-spacing: 0.08em; line-height: 1; text-shadow: 0 2px 10px rgba(0, 0, 0, 0.8); }
   .brand-accent { color: var(--accent-amber); }
   .brand-sub { margin: 2px 0 0; font-size: 0.62rem; letter-spacing: 0.22em; color: var(--text-muted); font-family: var(--font-mono); }
 
@@ -208,7 +208,7 @@
   .action-btn { border: 1px solid var(--panel-border); background: rgba(24, 32, 44, 0.92); padding: 7px 6px; font-family: var(--font-mono); font-size: 0.64rem; font-weight: 800; letter-spacing: 0.05em; clip-path: var(--chamfer-sm); }
   .action-btn:hover { border-color: var(--accent-amber); background: rgba(42, 52, 68, 0.95); }
   .flame-btn:hover { border-color: #ff5b14; background: rgba(255, 91, 20, 0.28); }
-  .enter-arena-btn { margin-block-start: auto; border: 0; background: linear-gradient(135deg, #ff5912 0%, #ffa81a 100%); color: #0b0d12; font-family: var(--font-display); font-size: 1.08rem; font-weight: 900; letter-spacing: 0.1em; padding: 11px 14px; clip-path: var(--chamfer-md); box-shadow: 0 0 22px rgba(255, 110, 20, 0.42); }
+  .enter-arena-btn { margin-block-start: auto; border: 0; background: linear-gradient(135deg, #ff5912 0%, #ffa81a 100%); color: #0b0d12; font-family: var(--font-display); font-size: 1.08rem; font-weight: 900; letter-spacing: 0.1em; padding: 11px 14px; clip-path: var(--chamfer-md); box-shadow: 0 4px 16px rgba(255, 110, 20, 0.28); }
   .enter-arena-btn:hover { filter: brightness(1.12); }
 
   /* Split-Screen Divider */
@@ -217,7 +217,7 @@
   .split-divider.horizontal { inset-inline: 0; inset-block-start: 50%; block-size: 2px; transform: translateY(-1px); }
 
   /* Combat HUD */
-  .hud-fighter { background: var(--panel-bg); border: 1px solid var(--panel-border); padding: 8px 10px; backdrop-filter: blur(10px); clip-path: var(--chamfer-md); max-inline-size: 440px; inline-size: 100%; }
+  .hud-fighter { background: var(--panel-bg); border: 1px solid var(--panel-border); padding: 8px 10px; backdrop-filter: blur(10px); clip-path: var(--chamfer-md); max-inline-size: 440px; inline-size: 100%; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.52); }
   .hud-p2 { justify-self: end; }
   .fighter-head { display: flex; align-items: center; gap: 7px; margin-block-end: 4px; }
   .hud-p2 .fighter-head { justify-content: flex-end; }
@@ -258,7 +258,7 @@
   .hud-part-chip svg { inline-size: 13px; block-size: 13px; color: var(--accent-amber); }
 
   .hud-center { display: flex; flex-direction: column; align-items: center; gap: 3px; pointer-events: auto; }
-  .timer-frame { padding: 5px 16px; background: var(--panel-bg); border: 1px solid var(--accent-amber); clip-path: var(--chamfer-sm); box-shadow: 0 0 18px rgba(255, 156, 26, 0.25); }
+  .timer-frame { padding: 5px 16px; background: var(--panel-bg); border: 1px solid rgba(165, 185, 210, 0.34); clip-path: var(--chamfer-sm); box-shadow: 0 6px 20px rgba(0, 0, 0, 0.55); }
   .match-timer { font-family: var(--font-mono); font-size: 1.45rem; font-weight: 900; font-variant-numeric: tabular-nums; }
   .hazard-badge { font-family: var(--font-mono); font-size: 0.58rem; font-weight: 800; letter-spacing: 0.09em; padding: 2px 7px; background: rgba(16, 20, 28, 0.88); border: 1px solid var(--panel-border); color: var(--text-muted); }
   .hazard-badge.hot { border-color: var(--accent-orange); color: #ffbd66; background: rgba(160, 42, 8, 0.6); }
