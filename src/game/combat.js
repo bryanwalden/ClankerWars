@@ -219,12 +219,12 @@ export class CombatEngine {
       if (this.koTriggered) return;
       const impactSpeed = Math.abs(e.contact.getImpactVelocityAlongNormal());
       if (e.body.userData?.botId === 'p2') this._handleBotPairImpact(e.contact, impactSpeed);
-      else if (e.body.userData?.isWall && impactSpeed > 17.5) this._handleWallSlam(this.bots.p1, e.contact, impactSpeed);
+      else if (e.body.userData?.isWall && impactSpeed > 11.5) this._handleWallSlam(this.bots.p1, e.contact, impactSpeed);
     });
     this.bots.p2.body.addEventListener('collide', (e) => {
       if (this.koTriggered) return;
       const impactSpeed = Math.abs(e.contact.getImpactVelocityAlongNormal());
-      if (e.body.userData?.isWall && impactSpeed > 17.5) this._handleWallSlam(this.bots.p2, e.contact, impactSpeed);
+      if (e.body.userData?.isWall && impactSpeed > 11.5) this._handleWallSlam(this.bots.p2, e.contact, impactSpeed);
     });
   }
 
@@ -396,7 +396,7 @@ export class CombatEngine {
   _handleWallSlam(bot, contact, impactSpeed) {
     if (bot.wallHitCd > 0) return;
     bot.wallHitCd = 0.28;
-    const dmg = Math.min(16, Math.max(5, (impactSpeed - 16.0) * 1.15));
+    const dmg = Math.min(14, Math.max(4, (impactSpeed - 10.5) * 1.15));
     const cp = { x: bot.body.position.x + contact.ri.x, y: Math.max(0.35, bot.body.position.y + contact.ri.y), z: bot.body.position.z + contact.ri.z };
     const normal = { x: -contact.ni.x, y: -contact.ni.y, z: -contact.ni.z };
     this.arena.crackWallPanel(cp);
@@ -723,19 +723,19 @@ export class CombatEngine {
 
       const fwdSpeed = body.velocity.x * nfx + body.velocity.z * nfz;
       const sideSpeed = body.velocity.x * nrx + body.velocity.z * nrz;
-      const speedCap = stats.topSpeed * (bot.isBoosting ? 1.55 : 1.0) * magDrag;
+      const speedCap = stats.topSpeed * (bot.isBoosting ? 1.38 : 1.0) * magDrag;
 
       // Weapon unbalance wobble vibration
       const wobble = bot.weaponUnbalanced && bot.weaponCharge > 0.3 ? Math.sin(this.matchElapsed * 42) * 1.4 : 0;
 
       if (Math.abs(input.throttle) > 0.05) {
         const target = input.throttle * speedCap;
-        const accel = (stats.traction * 82.0 * gripMul) * (bot.isBoosting ? 1.65 : 1.0);
+        const accel = (stats.traction * 34.0 * gripMul) * (bot.isBoosting ? 1.45 : 1.0);
         const dv = Math.max(-accel * dt, Math.min(accel * dt, target - fwdSpeed));
         body.velocity.x += nfx * dv;
         body.velocity.z += nfz * dv;
       } else {
-        const damp = Math.exp(-4.8 * gripMul * dt);
+        const damp = Math.exp(-5.5 * gripMul * dt);
         body.velocity.x -= nfx * fwdSpeed * (1 - damp);
         body.velocity.z -= nfz * fwdSpeed * (1 - damp);
       }
@@ -770,7 +770,7 @@ export class CombatEngine {
       // Gyroscopic torque resists sharp turns & tilts chassis on vertical discs
       const gyroResist = stats.weapon.type === 'spinner' ? 1.0 - bot.weaponCharge * stats.gyroMul * 0.25 : 1.0;
       const targetYaw = -steerCmd * steerSign * stats.turnRate * gyroResist + wobble * 0.35;
-      body.angularVelocity.y += (targetYaw - body.angularVelocity.y) * Math.min(1, dt * 24.0);
+      body.angularVelocity.y += (targetYaw - body.angularVelocity.y) * Math.min(1, dt * 15.0);
       if (stats.gyroMul > 0.4 && Math.abs(input.steer) > 0.25 && bot.weaponCharge > 0.5) {
         body.angularVelocity.z += input.steer * bot.weaponCharge * stats.gyroMul * dt * 2.1;
       }
@@ -840,7 +840,7 @@ export class CombatEngine {
         bot.flipperAngle = p > 0.55 ? ((1 - p) / 0.45) * 1.15 : (p / 0.55) * 1.15;
       } else bot.flipperAngle *= Math.exp(-14 * dt);
       if (bot.visual.flipperArm) bot.visual.flipperArm.rotation.x = bot.flipperAngle;
-      bot.visual.weaponGlowMat.emissiveIntensity = bot.weaponCharge >= 0.99 ? 1.45 : 0.15;
+      bot.visual.weaponGlowMat.emissiveIntensity = bot.weaponCharge >= 0.99 ? 0.45 : 0.06;
       this.audio.setMotorState(bot.id, 0, false);
     } else {
       if (input.primary && !bot.overheated) {
@@ -855,7 +855,7 @@ export class CombatEngine {
       else bot.visual.weaponPivot.rotation.x += spinSpeed * dt;
 
       // Glowing cherry-red hot weapon tips from friction heat OR high RPM
-      const glow = Math.max(bot.weaponHeat * 3.1, bot.weaponCharge > 0.45 ? Math.pow((bot.weaponCharge - 0.45) / 0.55, 1.5) * 2.5 : 0.08);
+      const glow = Math.max(bot.weaponHeat * 1.15, bot.weaponCharge > 0.55 ? Math.pow((bot.weaponCharge - 0.55) / 0.45, 1.5) * 0.65 : 0.04);
       bot.visual.weaponGlowMat.emissiveIntensity = glow;
       this.audio.setMotorState(bot.id, bot.weaponCharge, true, this._panFor(body.position.x), doppler);
 

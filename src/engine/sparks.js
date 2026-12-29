@@ -13,10 +13,10 @@ const MAT_MAP = { steel: 0, titanium: 1, magnesium: 2, aluminum: 3 };
 function createSparkNeedleGeometry() {
   const positions = new Float32Array([
     0, 0, 0.5,
-    0.015, 0, 0.05,
-    0, 0.015, 0.05,
-    -0.015, 0, 0.05,
-    0, -0.015, 0.05,
+    0.008, 0, 0.05,
+    0, 0.008, 0.05,
+    -0.008, 0, 0.05,
+    0, -0.008, 0.05,
     0, 0, -0.5,
   ]);
   const indices = [
@@ -86,7 +86,7 @@ export class SparkEngine {
           float distFromHead = clamp(0.5 - vPosZ, 0.0, 1.0);
           float tailFade = pow(1.0 - distFromHead, 0.72);
           float core = pow(max(0.0, 1.0 - abs(vPosZ * 2.0)), 1.65);
-          vec3 col = vColor * tailFade + vec3(3.2, 2.9, 2.2) * core * vAlpha;
+          vec3 col = vColor * tailFade + vec3(0.45, 0.38, 0.22) * core * vAlpha;
           gl_FragColor = vec4(col * vAlpha, 1.0);
         }
       `,
@@ -110,20 +110,20 @@ export class SparkEngine {
     // Pooled impact strobe point lights
     this.flashLights = [];
     for (let i = 0; i < MAX_FLASH_LIGHTS; i++) {
-      const light = new THREE.PointLight('#ffca78', 0, 11, 1.8);
+      const light = new THREE.PointLight('#ffca78', 0, 9.5, 2.0);
       light.position.set(0, -10, 0);
       scene.add(light);
-      this.flashLights.push({ light, timer: 0, duration: 0.12, peak: 16 });
+      this.flashLights.push({ light, timer: 0, duration: 0.12, peak: 7 });
     }
     this._flashCursor = 0;
 
-    // Pooled additive shockwave rings
+    // Pooled additive shockwave rings (thin crisp pulse)
     this.shockwaves = [];
-    const ringGeo = new THREE.RingGeometry(0.45, 0.65, 36);
+    const ringGeo = new THREE.RingGeometry(0.48, 0.56, 36);
     ringGeo.rotateX(-Math.PI / 2);
     for (let i = 0; i < MAX_SHOCKWAVES; i++) {
       const ringMat = new THREE.MeshBasicMaterial({
-        color: new THREE.Color(4.5, 2.2, 0.7),
+        color: new THREE.Color(1.2, 0.58, 0.16),
         transparent: true,
         opacity: 0,
         blending: THREE.AdditiveBlending,
@@ -135,19 +135,30 @@ export class SparkEngine {
       ring.visible = false;
       ring.renderOrder = 19;
       scene.add(ring);
-      this.shockwaves.push({ mesh: ring, mat: ringMat, timer: 0, duration: 0.34, maxScale: 4.5 });
+      this.shockwaves.push({ mesh: ring, mat: ringMat, timer: 0, duration: 0.20, maxScale: 2.4 });
     }
     this._ringCursor = 0;
 
-    // Pooled expanding metallic floor dust rings (for heavy flippers & slams)
+    // Pooled expanding feathered metallic floor dust rings
     this.dustRings = [];
-    const dustGeo = new THREE.RingGeometry(0.55, 1.15, 32);
+    const dustGeo = new THREE.PlaneGeometry(2.4, 2.4);
     dustGeo.rotateX(-Math.PI / 2);
     for (let i = 0; i < MAX_DUST_RINGS; i++) {
-      const dustMat = new THREE.MeshBasicMaterial({
-        color: '#6b7280',
+      const dustMat = new THREE.ShaderMaterial({
+        uniforms: { uOpacity: { value: 0 } },
+        vertexShader: `varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+        fragmentShader: /* glsl */ `
+          uniform float uOpacity;
+          varying vec2 vUv;
+          void main() {
+            float r = length(vUv - 0.5) * 2.0;
+            float ring = exp(-pow((r - 0.68) / 0.18, 2.0));
+            float a = ring * uOpacity * smoothstep(1.0, 0.85, r);
+            if (a < 0.005) discard;
+            gl_FragColor = vec4(0.18, 0.19, 0.21, a);
+          }
+        `,
         transparent: true,
-        opacity: 0,
         depthWrite: false,
         side: THREE.DoubleSide,
       });
@@ -155,7 +166,7 @@ export class SparkEngine {
       mesh.visible = false;
       mesh.renderOrder = 12;
       scene.add(mesh);
-      this.dustRings.push({ mesh, mat: dustMat, timer: 0, duration: 0.52, maxScale: 5.2 });
+      this.dustRings.push({ mesh, mat: dustMat, timer: 0, duration: 0.45, maxScale: 3.0 });
     }
     this._dustCursor = 0;
 
@@ -166,7 +177,7 @@ export class SparkEngine {
       const arcGeo = new THREE.BufferGeometry();
       arcGeo.setAttribute('position', new THREE.BufferAttribute(arr, 3));
       const arcMat = new THREE.LineBasicMaterial({
-        color: new THREE.Color(2.2, 6.2, 9.5),
+        color: new THREE.Color(0.8, 1.8, 2.6),
         transparent: true,
         opacity: 0,
         blending: THREE.AdditiveBlending,
@@ -211,7 +222,7 @@ export class SparkEngine {
     this.totalSparksSpawned++;
   }
 
-  triggerFlash(pos, intensity = 16, colorHex = '#ffca78', duration = 0.12) {
+  triggerFlash(pos, intensity = 7, colorHex = '#ffca78', duration = 0.12) {
     const slot = this.flashLights[this._flashCursor];
     this._flashCursor = (this._flashCursor + 1) % MAX_FLASH_LIGHTS;
     const eff = this.lowStimulus ? intensity * 0.22 : intensity;
@@ -223,29 +234,29 @@ export class SparkEngine {
     slot.light.intensity = eff;
   }
 
-  triggerShockwave(pos, maxScale = 4.2, colorRgb = [3.0, 1.4, 0.4], duration = 0.34) {
+  triggerShockwave(pos, maxScale = 2.4, colorRgb = [1.2, 0.58, 0.16], duration = 0.20) {
     const slot = this.shockwaves[this._ringCursor];
     this._ringCursor = (this._ringCursor + 1) % MAX_SHOCKWAVES;
     slot.mesh.position.set(pos.x, Math.max(0.08, pos.y * 0.45), pos.z);
     slot.mesh.scale.set(0.3, 1, 0.3);
     slot.mesh.visible = true;
     slot.mat.color.setRGB(colorRgb[0], colorRgb[1], colorRgb[2]);
-    slot.mat.opacity = 1.0;
-    slot.maxScale = maxScale;
+    slot.mat.opacity = 0.42;
+    slot.maxScale = Math.min(2.6, maxScale);
     slot.duration = duration;
     slot.timer = duration;
   }
 
-  emitShockwaveDust(pos, maxScale = 5.0) {
+  emitShockwaveDust(pos, maxScale = 3.0) {
     const slot = this.dustRings[this._dustCursor];
     this._dustCursor = (this._dustCursor + 1) % MAX_DUST_RINGS;
     slot.mesh.position.set(pos.x, 0.04, pos.z);
     slot.mesh.scale.set(0.35, 1, 0.35);
     slot.mesh.visible = true;
-    slot.mat.opacity = 0.55;
-    slot.maxScale = maxScale;
-    slot.duration = 0.54;
-    slot.timer = 0.54;
+    slot.mat.uniforms.uOpacity.value = 0.24;
+    slot.maxScale = Math.min(3.2, maxScale);
+    slot.duration = 0.45;
+    slot.timer = 0.45;
   }
 
   emitElectricArc(pos, count = 2, radius = 1.3) {
@@ -279,17 +290,18 @@ export class SparkEngine {
       slot.duration = 0.09 + Math.random() * 0.08;
       slot.timer = slot.duration;
     }
-    this.triggerFlash(pos, 24, '#70ecff', 0.09);
+    this.triggerFlash(pos, 7, '#70ecff', 0.09);
   }
 
   emitImpactBurst(pos, normal = { x: 0, y: 1, z: 0 }, intensity = 1.0, count = 120, tangentVel = null, material = 'steel') {
+    const clampedCount = Math.min(180, count);
     const matId = MAT_MAP[material] ?? 0;
     const nx = normal.x;
     const ny = normal.y;
     const nz = normal.z;
     const speedScale = 0.75 + intensity * 0.55;
 
-    for (let i = 0; i < count; i++) {
+    for (let i = 0; i < clampedCount; i++) {
       const isHeavySlag = i % 10 >= 7;
       const spread = isHeavySlag ? 0.95 : 1.35;
       let dx = nx * (0.45 + Math.random() * 0.75) + (Math.random() - 0.5) * 2.0 * spread;
@@ -314,25 +326,25 @@ export class SparkEngine {
         isHeavySlag ? 0.55 + Math.random() * 0.62 : 0.22 + Math.random() * 0.52,
         isHeavySlag ? 0.65 + Math.random() * 0.55 : 1.45 + Math.random() * 1.1,
         isHeavySlag ? 0.52 + Math.random() * 0.18 : 0.42 + Math.random() * 0.24,
-        isHeavySlag ? 1.35 + Math.random() * 0.65 : 0.75 + Math.random() * 0.65,
-        isHeavySlag ? 0.82 : 1.25 + Math.random() * 0.65,
+        isHeavySlag ? 0.85 + Math.random() * 0.35 : 0.45 + Math.random() * 0.35,
+        isHeavySlag ? 0.82 : 1.15 + Math.random() * 0.5,
         useMat,
       );
     }
 
     const flashColor = matId === 1 ? '#cceeff' : matId === 2 ? '#ffffff' : matId === 3 ? '#ff9966' : intensity > 1.25 ? '#fff0d0' : '#ffb862';
-    this.triggerFlash(pos, Math.min(24, 10 + intensity * 11), flashColor, intensity > 1.25 ? 0.14 : 0.095);
+    this.triggerFlash(pos, Math.min(9, 3.5 + intensity * 4.0), flashColor, intensity > 1.25 ? 0.14 : 0.095);
 
     if (intensity >= 1.1) {
       this.triggerShockwave(
         pos,
-        Math.min(6.0, 2.8 + intensity * 1.6),
-        matId === 1 ? [2.2, 3.6, 5.2] : intensity > 1.4 ? [4.0, 2.4, 0.9] : [3.0, 1.4, 0.4],
-        0.32,
+        Math.min(2.4, 1.4 + intensity * 0.6),
+        matId === 1 ? [0.9, 1.3, 1.9] : [1.1, 0.55, 0.15],
+        0.20,
       );
-      this.emitShockwaveDust(pos, 3.2 + intensity * 1.4);
+      this.emitShockwaveDust(pos, 2.2 + intensity * 0.7);
     }
-    return count;
+    return clampedCount;
   }
 
   emitGrindStream(pos, dir, count = 10, spread = 0.75, material = 'steel') {
@@ -353,20 +365,20 @@ export class SparkEngine {
         0.24 + Math.random() * 0.45,
         1.15 + Math.random() * 0.9,
         0.46 + Math.random() * 0.22,
-        0.75 + Math.random() * 0.65,
-        1.15 + Math.random() * 0.5,
+        0.45 + Math.random() * 0.32,
+        1.05 + Math.random() * 0.45,
         matId,
       );
     }
     return count;
   }
 
-  emitExplosion(pos, count = 320) {
-    this.emitImpactBurst(pos, { x: 0, y: 1, z: 0 }, 2.1, count, null, 'magnesium');
-    this.emitElectricArc(pos, 4, 2.2);
-    this.emitShockwaveDust(pos, 7.6);
-    this.triggerShockwave(pos, 8.2, [4.6, 2.0, 0.5], 0.58);
-    this.triggerFlash(pos, 30, '#ffae52', 0.35);
+  emitExplosion(pos, count = 150) {
+    this.emitImpactBurst(pos, { x: 0, y: 1, z: 0 }, 1.35, count, null, 'magnesium');
+    this.emitElectricArc(pos, 3, 1.8);
+    this.emitShockwaveDust(pos, 3.0);
+    this.triggerShockwave(pos, 2.6, [1.3, 0.65, 0.2], 0.38);
+    this.triggerFlash(pos, 10, '#ffae52', 0.28);
     return count;
   }
 
@@ -475,38 +487,38 @@ export class SparkEngine {
       } else {
         dummyQuat.identity();
       }
-      const length = Math.max(0.08, Math.min(2.1, speed * 0.066 * this.stretchMul[i]));
+      const length = Math.max(0.06, Math.min(1.15, speed * 0.042 * this.stretchMul[i]));
       const width = this.thickness[i] * (1.0 - t * 0.55);
       dummyScale.set(width, width, length);
       dummyMat.compose(dummyPos, dummyQuat, dummyScale);
       this.mesh.setMatrixAt(i, dummyMat);
 
-      // Material-Specific Spark Blackbody Ramps
+      // Material-Specific Spark Blackbody Ramps (clamped HDR so overlaps stay crisp)
       const effT = Math.max(0, t - boost * 0.25);
       const mt = this.matType[i];
       let r, g, b;
       if (mt === 1) {
-        // Titanium: bright electric white-blue -> cool silver-cyan
-        if (effT < 0.35) { const k = effT / 0.35; r = 8.4 - k * 3.8; g = 9.0 - k * 2.2; b = 10.0 - k * 0.8; }
-        else { const k = (effT - 0.35) / 0.65; r = 4.6 * (1 - k); g = 6.8 * (1 - k); b = 9.2 * (1 - k * 0.85); }
+        // Titanium: crisp electric white-blue -> cool silver-cyan
+        if (effT < 0.35) { const k = effT / 0.35; r = 1.9 - k * 0.8; g = 2.2 - k * 0.5; b = 2.5 - k * 0.25; }
+        else { const k = (effT - 0.35) / 0.65; r = 1.1 * (1 - k); g = 1.7 * (1 - k); b = 2.25 * (1 - k * 0.85); }
       } else if (mt === 2) {
-        // Magnesium: blinding pure white flare -> warm pearl
+        // Magnesium: crisp white flare -> warm pearl
         const k = effT;
-        r = 10.2 * (1 - k * 0.55);
-        g = 10.0 * (1 - k * 0.65);
-        b = 9.4 * (1 - k * 0.82);
+        r = 2.4 * (1 - k * 0.55);
+        g = 2.25 * (1 - k * 0.65);
+        b = 1.95 * (1 - k * 0.82);
       } else if (mt === 3) {
-        // Aluminum: duller glowing reddish embers
+        // Aluminum: glowing reddish embers
         const k = effT;
-        r = 4.8 * (1 - k * 0.72);
-        g = 1.65 * (1 - k * 0.9);
-        b = 0.35 * (1 - k);
+        r = 1.55 * (1 - k * 0.72);
+        g = 0.48 * (1 - k * 0.9);
+        b = 0.08 * (1 - k);
       } else {
-        // Hardened Steel: classic molten white-hot -> gold-orange -> crimson
-        if (effT < 0.18) { const k = effT / 0.18; r = 8.8 - k * 1.6; g = 7.9 - k * 3.1; b = 6.2 - k * 5.0; }
-        else if (effT < 0.50) { const k = (effT - 0.18) / 0.32; r = 7.2 - k * 2.8; g = 4.8 - k * 3.6; b = 1.2 - k * 1.05; }
-        else if (effT < 0.82) { const k = (effT - 0.50) / 0.32; r = 4.4 - k * 2.6; g = 1.2 - k * 0.95; b = 0.15 - k * 0.13; }
-        else { const k = (effT - 0.82) / 0.18; r = 1.8 * (1 - k); g = 0.25 * (1 - k); b = 0.02 * (1 - k); }
+        // Hardened Steel: classic molten white-hot -> gold-orange -> dark crimson
+        if (effT < 0.18) { const k = effT / 0.18; r = 2.2 - k * 0.35; g = 1.85 - k * 0.9; b = 1.25 - k * 1.07; }
+        else if (effT < 0.50) { const k = (effT - 0.18) / 0.32; r = 1.85 - k * 0.7; b = 0.18 - k * 0.15; g = 0.95 - k * 0.65; }
+        else if (effT < 0.82) { const k = (effT - 0.50) / 0.32; r = 1.15 - k * 0.7; g = 0.30 - k * 0.25; b = 0.03 - k * 0.025; }
+        else { const k = (effT - 0.82) / 0.18; r = 0.45 * (1 - k); g = 0.05 * (1 - k); b = 0.005 * (1 - k); }
       }
 
       const cIdx = i * 3;
@@ -536,7 +548,7 @@ export class SparkEngine {
         sw.timer = Math.max(0, sw.timer - dt);
         const p = 1.0 - sw.timer / sw.duration;
         sw.mesh.scale.set(0.25 + p * sw.maxScale, 1, 0.25 + p * sw.maxScale);
-        sw.mat.opacity = (1 - p) * (1 - p);
+        sw.mat.opacity = (1 - p) * (1 - p) * 0.42;
         if (sw.timer === 0) sw.mesh.visible = false;
       }
     }
@@ -546,7 +558,7 @@ export class SparkEngine {
         dr.timer = Math.max(0, dr.timer - dt);
         const p = 1.0 - dr.timer / dr.duration;
         dr.mesh.scale.set(0.35 + p * dr.maxScale, 1, 0.35 + p * dr.maxScale);
-        dr.mat.opacity = Math.sin((1 - p) * Math.PI * 0.5) * 0.5;
+        dr.mat.uniforms.uOpacity.value = Math.sin((1 - p) * Math.PI * 0.5) * 0.24;
         if (dr.timer === 0) dr.mesh.visible = false;
       }
     }

@@ -139,7 +139,7 @@ export class Arena {
       { pos: [-this.halfSize, 0, 0], rotY: Math.PI / 2 },
       { pos: [this.halfSize, 0, 0], rotY: -Math.PI / 2 },
     ];
-    this.beaconMat = new THREE.MeshStandardMaterial({ color: '#cc7a18', emissive: '#ff6a00', emissiveIntensity: 0.85, toneMapped: false });
+    this.beaconMat = new THREE.MeshStandardMaterial({ color: '#cc7a18', emissive: '#ff6a00', emissiveIntensity: 0.45 });
 
     // Instanced structural wall/floor bolts (single GPU draw call!)
     const boltGeo = new THREE.CylinderGeometry(0.06, 0.06, 0.08, 6);
@@ -264,7 +264,7 @@ export class Arena {
       { pos: new THREE.Vector3(0, 0.45, this.halfSize - 0.35), action: 'sawBarrage', color: '#24d6ff' },
     ];
     for (const def of btnDefs) {
-      const mat = new THREE.MeshStandardMaterial({ color: def.color, emissive: def.color, emissiveIntensity: 0.95, toneMapped: false });
+      const mat = new THREE.MeshStandardMaterial({ color: def.color, emissive: def.color, emissiveIntensity: 0.55 });
       const mesh = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.55, 0.28), mat);
       mesh.position.copy(def.pos);
       this.arenaGroup.add(mesh);
@@ -357,7 +357,7 @@ export class Arena {
       for (const lz of [-7.2, 7.2]) {
         const housing = new THREE.Mesh(new THREE.BoxGeometry(1.22, 0.22, 0.62), darkFrameMat);
         housing.position.set(lx, 7.46, lz); this.arenaGroup.add(housing);
-        const fMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.7, 1.85, 2.1), toneMapped: false });
+        const fMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.35, 1.45, 1.65), toneMapped: false });
         const face = new THREE.Mesh(new THREE.BoxGeometry(1.05, 0.08, 0.45), fMat);
         face.position.set(lx, 7.35, lz); this.arenaGroup.add(face);
         this.fixtureMats.push({ mat: fMat, phase: lx * 1.7 + lz * 0.9 });
@@ -396,7 +396,7 @@ export class Arena {
       const group = new THREE.Group();
       group.position.set(sp.x, 0, sp.z); group.rotation.y = sp.rotY;
       group.add(new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.04, 2.35), new THREE.MeshStandardMaterial({ color: '#0d0f13', metalness: 0.8, roughness: 0.6 })).translateY(0.01));
-      const ledMat = new THREE.MeshStandardMaterial({ color: '#2c1f14', emissive: '#ff4400', emissiveIntensity: 0.2, toneMapped: false });
+      const ledMat = new THREE.MeshStandardMaterial({ color: '#2c1f14', emissive: '#ff4400', emissiveIntensity: 0.15 });
       for (const sx of [-0.28, 0.28]) {
         const trim = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.045, 2.45), ledMat);
         trim.position.set(sx, 0.015, 0); group.add(trim);
@@ -420,7 +420,7 @@ export class Arena {
       group.position.set(vp.x, 0.015, vp.z);
       group.add(new THREE.Mesh(new THREE.CylinderGeometry(1.05, 1.15, 0.06, 16), darkFrameMat));
       group.add(new THREE.Mesh(new THREE.CylinderGeometry(0.82, 0.82, 0.07, 12), new THREE.MeshStandardMaterial({ color: '#141110', metalness: 0.9, roughness: 0.5 })));
-      const ringMat = new THREE.MeshStandardMaterial({ color: '#3a1a0e', emissive: '#ff5200', emissiveIntensity: 0.25, toneMapped: false });
+      const ringMat = new THREE.MeshStandardMaterial({ color: '#3a1a0e', emissive: '#ff5200', emissiveIntensity: 0.15 });
       const warnRing = new THREE.Mesh(new THREE.TorusGeometry(0.95, 0.06, 8, 24).rotateX(Math.PI / 2), ringMat);
       warnRing.position.y = 0.04; group.add(warnRing);
       this.arenaGroup.add(group);
@@ -429,8 +429,8 @@ export class Arena {
   }
 
   _buildDebrisPool() {
-    const geo = new THREE.BoxGeometry(0.14, 0.07, 0.18);
-    const mat = new THREE.MeshStandardMaterial({ color: '#9ca8b8', metalness: 0.9, roughness: 0.35 });
+    const geo = new THREE.BoxGeometry(0.09, 0.04, 0.11);
+    const mat = new THREE.MeshStandardMaterial({ color: '#3a414d', metalness: 0.85, roughness: 0.52 });
     this.debrisMesh = new THREE.InstancedMesh(geo, mat, MAX_DEBRIS);
     this.debrisMesh.frustumCulled = false;
     this.debrisData = [];
@@ -531,30 +531,30 @@ export class Arena {
     this.turntable.add(deck);
     const rim = new THREE.Mesh(
       new THREE.TorusGeometry(2.86, 0.045, 10, 64).rotateX(Math.PI / 2),
-      new THREE.MeshStandardMaterial({ color: '#d98a18', emissive: '#ff6e12', emissiveIntensity: 0.95, toneMapped: false }),
+      new THREE.MeshStandardMaterial({ color: '#d98a18', emissive: '#ff6e12', emissiveIntensity: 0.55 }),
     );
     rim.position.y = -0.02; this.turntable.add(rim);
     const apron = new THREE.Mesh(new THREE.CylinderGeometry(3.2, 3.32, 0.14, 48, 1, true), new THREE.MeshStandardMaterial({ map: hazardTex, side: THREE.DoubleSide, roughness: 0.65 }));
     apron.position.y = -0.28; this.turntable.add(apron);
     this.garageGroup.add(this.turntable);
 
-    this.garageHemi = new THREE.HemisphereLight('#6f88a8', '#121010', 0.24);
-    this.garageKey = new THREE.SpotLight('#eef3fa', 46, 28, Math.PI / 4, 0.55, 1.4);
+    this.garageHemi = new THREE.HemisphereLight('#6f88a8', '#121010', 0.18);
+    this.garageKey = new THREE.SpotLight('#eef3fa', 24, 28, Math.PI / 4, 0.55, 1.4);
     this.garageKey.position.set(4.5, 8.5, 5.5); this.garageKey.castShadow = true;
-    this.garageCyanRim = new THREE.DirectionalLight('#289ec4', 0.46); this.garageCyanRim.position.set(-6, 4, -5);
-    this.garageWarmRim = new THREE.DirectionalLight('#c46224', 0.42); this.garageWarmRim.position.set(6, 3, -4);
+    this.garageCyanRim = new THREE.DirectionalLight('#289ec4', 0.24); this.garageCyanRim.position.set(-6, 4, -5);
+    this.garageWarmRim = new THREE.DirectionalLight('#c46224', 0.22); this.garageWarmRim.position.set(6, 3, -4);
     this.garageGroup.add(this.garageHemi, this.garageKey, this.garageCyanRim, this.garageWarmRim);
   }
 
   setGarageLighting(preset = 'studio') {
     if (preset === 'arena') {
-      this.garageKey.color.set('#dcebff'); this.garageKey.intensity = 54;
+      this.garageKey.color.set('#dcebff'); this.garageKey.intensity = 30;
       this.garageCyanRim.color.set('#6482b8'); this.garageWarmRim.color.set('#bf7a32');
     } else if (preset === 'forge') {
-      this.garageKey.color.set('#ffd0aa'); this.garageKey.intensity = 40;
+      this.garageKey.color.set('#ffd0aa'); this.garageKey.intensity = 22;
       this.garageCyanRim.color.set('#bf3610'); this.garageWarmRim.color.set('#c46818');
     } else {
-      this.garageKey.color.set('#eef3fa'); this.garageKey.intensity = 46;
+      this.garageKey.color.set('#eef3fa'); this.garageKey.intensity = 24;
       this.garageCyanRim.color.set('#289ec4'); this.garageWarmRim.color.set('#c46224');
     }
   }
@@ -715,10 +715,10 @@ export class Arena {
     this.hammerHitPending = false;
     this.killsaws.forEach((s, idx) => {
       s.state = 'IDLE'; s.timer = 3.5 + idx * 2.1; s.rise = 0; s.sawPivot.position.y = -0.45;
-      s.bladeMat.emissiveIntensity = 0.08; s.ledMat.emissiveIntensity = 0.2;
+      s.bladeMat.emissiveIntensity = 0.08; s.ledMat.emissiveIntensity = 0.15;
     });
     this.flameVents.forEach((v, idx) => {
-      v.state = 'IDLE'; v.timer = 4.5 + idx * 2.4; v.ringMat.emissiveIntensity = 0.25;
+      v.state = 'IDLE'; v.timer = 4.5 + idx * 2.4; v.ringMat.emissiveIntensity = 0.15;
     });
     for (const b of this.wallButtons) b.cooldown = 0;
   }
@@ -733,10 +733,10 @@ export class Arena {
     }
     for (const fm of this.fixtureMats) {
       if (this.lowStimulus) {
-        fm.mat.color.setRGB(1.55, 1.7, 1.9);
+        fm.mat.color.setRGB(1.25, 1.35, 1.55);
       } else {
         const flick = Math.sin(t * 31 + fm.phase) * Math.sin(t * 7.3 + fm.phase * 2) > 0.92 ? 0.55 : 0.95 + 0.08 * Math.sin(t * 3.1 + fm.phase);
-        fm.mat.color.setRGB(1.7 * flick, 1.85 * flick, 2.1 * flick);
+        fm.mat.color.setRGB(1.35 * flick, 1.45 * flick, 1.65 * flick);
       }
     }
     if (this.sandboxGroup.visible) {
@@ -783,7 +783,7 @@ export class Arena {
     // Wall button cooldowns + corner bumper animations
     for (const b of this.wallButtons) {
       b.cooldown = Math.max(0, b.cooldown - dt);
-      b.mat.emissiveIntensity = b.cooldown > 0 ? 0.18 : 0.95;
+      b.mat.emissiveIntensity = b.cooldown > 0 ? 0.15 : 0.55;
     }
     for (const cb of this.cornerBumpers) {
       cb.kick = Math.max(0, cb.kick - dt * 5.0);
@@ -808,9 +808,9 @@ export class Arena {
         else if (saw.state === 'WARNING' && saw.timer <= 0) { saw.state = 'ACTIVE'; saw.timer = 4.2; }
         else if (saw.state === 'ACTIVE' && saw.timer <= 0) { saw.state = 'IDLE'; saw.timer = 7.5 + Math.random() * 3.0; }
       }
-      if (saw.state === 'WARNING') { anyWarning = true; saw.ledMat.emissiveIntensity = 0.9 + Math.sin(t * 22) * 0.8 + 0.8; saw.rise = Math.max(0, saw.rise - dt * 1.4); }
-      else if (saw.state === 'ACTIVE') { anySawActive = true; saw.rise = Math.min(1, saw.rise + dt * 4.5); saw.sawPivot.rotation.x += dt * 34; saw.bladeMat.emissiveIntensity = 1.15; saw.ledMat.emissiveIntensity = 2.6; }
-      else { saw.rise = Math.max(0, saw.rise - dt * 2.2); saw.sawPivot.rotation.x += dt * 1.5; saw.bladeMat.emissiveIntensity = 0.08; saw.ledMat.emissiveIntensity = 0.22; }
+      if (saw.state === 'WARNING') { anyWarning = true; saw.ledMat.emissiveIntensity = 0.45 + Math.sin(t * 22) * 0.3 + 0.3; saw.rise = Math.max(0, saw.rise - dt * 1.4); }
+      else if (saw.state === 'ACTIVE') { anySawActive = true; saw.rise = Math.min(1, saw.rise + dt * 4.5); saw.sawPivot.rotation.x += dt * 34; saw.bladeMat.emissiveIntensity = 0.45; saw.ledMat.emissiveIntensity = 0.95; }
+      else { saw.rise = Math.max(0, saw.rise - dt * 2.2); saw.sawPivot.rotation.x += dt * 1.5; saw.bladeMat.emissiveIntensity = 0.08; saw.ledMat.emissiveIntensity = 0.15; }
       saw.sawPivot.position.y = -0.46 + saw.rise * 0.56;
     }
 
@@ -821,9 +821,9 @@ export class Arena {
         else if (vent.state === 'WARNING' && vent.timer <= 0) { vent.state = 'ACTIVE'; vent.timer = 3.4; }
         else if (vent.state === 'ACTIVE' && vent.timer <= 0) { vent.state = 'IDLE'; vent.timer = 8.5 + Math.random() * 3.5; }
       }
-      if (vent.state === 'WARNING') { anyWarning = true; vent.ringMat.emissiveIntensity = 0.8 + Math.sin(t * 20) * 0.7 + 0.9; }
-      else if (vent.state === 'ACTIVE') { anyVentActive = true; vent.ringMat.emissiveIntensity = 3.2; fireEngine.emitFlameVentPillar(vent.pos, dt, vent.lightId); }
-      else { vent.ringMat.emissiveIntensity = 0.25; }
+      if (vent.state === 'WARNING') { anyWarning = true; vent.ringMat.emissiveIntensity = 0.45 + Math.sin(t * 20) * 0.3; }
+      else if (vent.state === 'ACTIVE') { anyVentActive = true; vent.ringMat.emissiveIntensity = 1.0; fireEngine.emitFlameVentPillar(vent.pos, dt, vent.lightId); }
+      else { vent.ringMat.emissiveIntensity = 0.15; }
     }
 
     this._updateDebris(dt);

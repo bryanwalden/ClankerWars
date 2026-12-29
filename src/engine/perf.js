@@ -1,8 +1,8 @@
 export const QUALITY_PRESETS = {
-  LOW: { bloomStrength: 0.45, heatHaze: false, shadowMap: false, dprCap: 1.0, maxSparksRatio: 0.5 },
-  MEDIUM: { bloomStrength: 0.58, heatHaze: true, shadowMap: true, dprCap: 1.35, maxSparksRatio: 0.75 },
-  HIGH: { bloomStrength: 0.68, heatHaze: true, shadowMap: true, dprCap: 1.75, maxSparksRatio: 1.0 },
-  ULTRA: { bloomStrength: 0.78, heatHaze: true, shadowMap: true, dprCap: 2.0, maxSparksRatio: 1.0 },
+  LOW: { bloomStrength: 0.12, heatHaze: false, shadowMap: false, dprCap: 1.0, maxSparksRatio: 0.5 },
+  MEDIUM: { bloomStrength: 0.16, heatHaze: true, shadowMap: true, dprCap: 1.35, maxSparksRatio: 0.75 },
+  HIGH: { bloomStrength: 0.20, heatHaze: true, shadowMap: true, dprCap: 1.75, maxSparksRatio: 1.0 },
+  ULTRA: { bloomStrength: 0.24, heatHaze: true, shadowMap: true, dprCap: 2.0, maxSparksRatio: 1.0 },
 };
 
 export class PerformanceManager {

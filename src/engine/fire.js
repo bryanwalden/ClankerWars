@@ -109,20 +109,20 @@ export class FireEngine {
           if (density < 0.015) discard;
           vec3 col; float alpha;
           if (vTemp > 1.5) {
-            if (vLife < 0.35) col = mix(vec3(3.0, 5.5, 9.0), vec3(1.2, 3.6, 7.2), vLife / 0.35);
-            else col = mix(vec3(1.2, 3.6, 7.2), vec3(2.8, 1.1, 0.2), (vLife - 0.35) / 0.65);
-            alpha = (1.0 - vLife) * 0.9;
+            if (vLife < 0.35) col = mix(vec3(0.9, 1.55, 2.4), vec3(0.45, 1.1, 2.0), vLife / 0.35);
+            else col = mix(vec3(0.45, 1.1, 2.0), vec3(1.2, 0.45, 0.08), (vLife - 0.35) / 0.65);
+            alpha = (1.0 - vLife) * 0.85;
           } else {
             if (vLife < 0.13) {
-              vec3 nozzle = vTemp < 0.5 ? vec3(1.8, 3.6, 7.6) : vec3(6.2, 5.2, 2.8);
-              col = mix(nozzle, vec3(5.6, 4.1, 1.5), vLife / 0.13);
-            } else if (vLife < 0.40) col = mix(vec3(5.6, 4.1, 1.5), vec3(4.2, 1.75, 0.18), (vLife - 0.13) / 0.27);
-            else if (vLife < 0.74) col = mix(vec3(4.2, 1.75, 0.18), vec3(2.2, 0.42, 0.04), (vLife - 0.40) / 0.34);
-            else col = mix(vec3(2.2, 0.42, 0.04), vec3(0.55, 0.07, 0.01), (vLife - 0.74) / 0.26);
+              vec3 nozzle = vTemp < 0.5 ? vec3(0.75, 1.35, 2.35) : vec3(1.85, 1.35, 0.48);
+              col = mix(nozzle, vec3(1.75, 1.1, 0.28), vLife / 0.13);
+            } else if (vLife < 0.40) col = mix(vec3(1.75, 1.1, 0.28), vec3(1.45, 0.52, 0.06), (vLife - 0.13) / 0.27);
+            else if (vLife < 0.74) col = mix(vec3(1.45, 0.52, 0.06), vec3(0.85, 0.16, 0.015), (vLife - 0.40) / 0.34);
+            else col = mix(vec3(0.85, 0.16, 0.015), vec3(0.22, 0.03, 0.005), (vLife - 0.74) / 0.26);
             alpha = (0.35 + smoothstep(0.0, 0.07, vLife) * 0.65) * pow(1.0 - vLife, 1.25);
           }
-          col += vec3(1.8, 1.4, 0.8) * pow(radial, 2.0) * (1.0 - vLife * 0.65) * (vTemp > 1.5 ? 0.35 : 0.7);
-          gl_FragColor = vec4(col * density * alpha * 0.54, 1.0);
+          col += vec3(0.35, 0.24, 0.10) * pow(radial, 2.2) * (1.0 - vLife * 0.75) * 0.45;
+          gl_FragColor = vec4(col * density * alpha * 0.40, 1.0);
         }
       `,
       blending: THREE.AdditiveBlending,
@@ -249,7 +249,7 @@ export class FireEngine {
     // ─── Dynamic Flame-Tip Tracking Point Lights ───────────────────────────────
     this.flameLights = new Map();
     for (const id of ['p1', 'p2', 'garage', 'vent0', 'vent1', 'vent2', 'vent3']) {
-      const light = new THREE.PointLight('#ff6a1a', 0, 9.5, 1.9);
+      const light = new THREE.PointLight('#ff6a1a', 0, 8.5, 2.0);
       light.position.set(0, -10, 0);
       scene.add(light);
       this.flameLights.set(id, { light, activeThisFrame: false, targetPos: new THREE.Vector3(), power: 1.0, phase: Math.random() * 10 });
@@ -374,7 +374,7 @@ export class FireEngine {
       y: Math.max(0.65, origin.y + direction.y * 2.45 + 0.25),
       z: origin.z + direction.z * 2.45,
     };
-    this.stampThermalReflection(tip, 0.36, '#ff6a18', 0.14);
+    this.stampThermalReflection(tip, 0.24, '#ff6a18', 0.14);
 
     const slot = this.flameLights.get(emitterId);
     if (slot) {
@@ -396,7 +396,7 @@ export class FireEngine {
         0.46 + Math.random() * 0.34, isCore ? 0.55 : 0.72, isCore ? 1.55 : 2.15, isCore ? 0.0 : 1.0, 3.2, 1.1,
       );
     }
-    this.stampThermalReflection(origin, 0.45, '#ff5912', 0.16);
+    this.stampThermalReflection(origin, 0.28, '#ff5912', 0.16);
     const slot = this.flameLights.get(lightId);
     if (slot) {
       slot.activeThisFrame = true;
@@ -444,7 +444,7 @@ export class FireEngine {
     this.emitDirectionalSmoke(origin, { x: 0, z: 0 }, dt, key);
   }
 
-  emitFireball(origin, count = 48) {
+  emitFireball(origin, count = 26) {
     for (let i = 0; i < count; i++) {
       const a = Math.random() * Math.PI * 2;
       const e = (Math.random() - 0.2) * Math.PI;
@@ -452,10 +452,10 @@ export class FireEngine {
       this._spawnFlame(
         origin.x + (Math.random() - 0.5) * 0.35, Math.max(0.2, origin.y + (Math.random() - 0.5) * 0.35), origin.z + (Math.random() - 0.5) * 0.35,
         Math.cos(a) * Math.cos(e) * spd, Math.abs(Math.sin(e) * spd) + 1.4, Math.sin(a) * Math.cos(e) * spd,
-        0.45 + Math.random() * 0.45, 0.65, 2.4 + Math.random() * 0.8, i < 12 ? 0.0 : 1.0, 3.0, 2.2,
+        0.42 + Math.random() * 0.35, 0.45, 1.6 + Math.random() * 0.45, i < 8 ? 0.0 : 1.0, 2.8, 2.2,
       );
     }
-    this.stampThermalReflection(origin, 0.65, '#ff6e12', 0.5);
+    this.stampThermalReflection(origin, 0.38, '#ff6e12', 0.45);
     for (let i = 0; i < 16; i++) {
       this._spawnSmoke(
         origin.x + (Math.random() - 0.5) * 0.8, origin.y + 0.4 + Math.random() * 0.6, origin.z + (Math.random() - 0.5) * 0.8,
@@ -603,7 +603,7 @@ export class FireEngine {
       if (slot.activeThisFrame) {
         slot.light.position.lerp(slot.targetPos, Math.min(1, dt * 16));
         const flicker = 0.78 + 0.22 * Math.sin(t * 27.3 + slot.phase) + 0.14 * Math.sin(t * 49.7 + slot.phase * 1.9) + 0.12 * (Math.random() - 0.5);
-        slot.light.intensity = Math.max(0, 10.5 * slot.power * flicker);
+        slot.light.intensity = Math.max(0, 5.5 * slot.power * flicker);
         slot.activeThisFrame = false;
       } else if (slot.light.intensity > 0.05) {
         slot.light.intensity *= Math.exp(-14.0 * dt);

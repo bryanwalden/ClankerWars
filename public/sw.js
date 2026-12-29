@@ -1,4 +1,4 @@
-const CACHE_NAME = 'clanker-wars-v4';
+const CACHE_NAME = 'clanker-wars-v5';
 const CORE_ASSETS = ['./', './index.html', './manifest.webmanifest', './icon.svg'];
 
 self.addEventListener('install', (event) => {

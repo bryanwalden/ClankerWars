@@ -68,8 +68,8 @@ function makeAfterburnerMaterial() {
         if (uIntensity <= 0.01) discard;
         float flicker = 0.82 + 0.18 * sin(uTime * 55.0 + vUv.y * 12.0);
         float core = pow(1.0 - vUv.y, 1.25);
-        vec3 col = mix(vec3(2.6, 5.4, 9.5), vec3(4.5, 1.6, 0.2), vUv.y);
-        gl_FragColor = vec4(col * core * flicker * uIntensity, core * uIntensity * 0.9);
+        vec3 col = mix(vec3(0.85, 1.55, 2.4), vec3(1.8, 0.72, 0.12), vUv.y);
+        gl_FragColor = vec4(col * core * flicker * uIntensity, core * uIntensity * 0.65);
       }
     `,
     blending: THREE.AdditiveBlending,
@@ -109,7 +109,7 @@ export function buildBotVisuals(config, { playerTag = 'p1', maxAnisotropy = 4, s
   });
 
   const darkSteelMat = new THREE.MeshStandardMaterial({ color: '#1b1f26', roughness: 0.56, metalness: 0.84 });
-  const brightSteelMat = new THREE.MeshStandardMaterial({ color: '#8f99a6', roughness: 0.30, metalness: 0.92 });
+  const brightSteelMat = new THREE.MeshStandardMaterial({ color: '#78828f', roughness: 0.44, metalness: 0.86 });
 
   // Wheel tire appearance varies by wheelStyle
   const ws = config.wheelStyle || 'foamFilled';
@@ -131,10 +131,9 @@ export function buildBotVisuals(config, { playerTag = 'p1', maxAnisotropy = 4, s
   const ledMat = new THREE.MeshStandardMaterial({
     color: idColor,
     emissive: idColor,
-    emissiveIntensity: 0.95,
+    emissiveIntensity: 0.45,
     roughness: 0.25,
     metalness: 0.15,
-    toneMapped: false,
   });
 
   const wheelMeshes = [];
@@ -474,7 +473,7 @@ export function buildBotVisuals(config, { playerTag = 'p1', maxAnisotropy = 4, s
     turret.position.set(0, 0.54, 0.05); turret.castShadow = true; root.add(turret);
     const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.13, 0.95, 12), new THREE.MeshStandardMaterial({ color: '#b88a44', metalness: 0.9, roughness: 0.3 }));
     barrel.rotation.x = Math.PI / 2; barrel.position.set(0, 0.58, -0.58); barrel.castShadow = true; root.add(barrel);
-    const pilot = new THREE.Mesh(new THREE.SphereGeometry(0.045, 10, 10), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.9, 2.2, 5.2), toneMapped: false }));
+    const pilot = new THREE.Mesh(new THREE.SphereGeometry(0.038, 10, 10), new THREE.MeshBasicMaterial({ color: '#4cb8ff' }));
     pilot.position.set(0, 0.58, -1.08); root.add(pilot);
     for (const sx of [-0.36, 0.36]) {
       const tank = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.68, 12), accentMat);
@@ -485,7 +484,7 @@ export function buildBotVisuals(config, { playerTag = 'p1', maxAnisotropy = 4, s
     for (const sx of [-0.42, 0.42]) {
       const nozzle = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.2, 0.42, 12), darkSteelMat);
       nozzle.rotation.x = Math.PI / 2; nozzle.position.set(sx, 0.26, 1.12); root.add(nozzle);
-      const glowCone = new THREE.Mesh(new THREE.CircleGeometry(0.12, 12), new THREE.MeshBasicMaterial({ color: new THREE.Color(1.2, 3.6, 8.2), toneMapped: false }));
+      const glowCone = new THREE.Mesh(new THREE.CircleGeometry(0.12, 12), new THREE.MeshStandardMaterial({ color: '#141a24', emissive: '#1a4266', emissiveIntensity: 0.35, roughness: 0.6, metalness: 0.7 }));
       glowCone.position.set(sx, 0.26, 1.34); root.add(glowCone);
       thrusterLocalPositions.push(new THREE.Vector3(sx, 0.26, 1.36));
       makeCone(sx, 0.26, 1.35, 1.1);
@@ -517,7 +516,7 @@ export function buildBotVisuals(config, { playerTag = 'p1', maxAnisotropy = 4, s
   const comMarker = new THREE.Group();
   const comSphere = new THREE.Mesh(
     new THREE.SphereGeometry(0.18, 16, 16),
-    new THREE.MeshBasicMaterial({ color: new THREE.Color(1.0, 4.5, 2.2), depthTest: false, transparent: true, opacity: 0.9, toneMapped: false }),
+    new THREE.MeshBasicMaterial({ color: new THREE.Color('#4dff88'), depthTest: false, transparent: true, opacity: 0.9 }),
   );
   const comRing = new THREE.Mesh(
     new THREE.RingGeometry(0.24, 0.28, 24),
