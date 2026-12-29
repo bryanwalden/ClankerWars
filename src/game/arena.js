@@ -50,6 +50,25 @@ export class Arena {
     this.lowStimulus = false;
     this.hazardStatus = 'HAZARDS ARMED';
 
+    // Camera-to-bot line-of-sight occlusion hiding (zero-allocation scratch state)
+    this._occludableMeshes = [];
+    this._occludableNearCheck = [];
+    this._hiddenByOcclusion = new Set();
+    this._raycaster = new THREE.Raycaster();
+    this._occCamPos = new THREE.Vector3();
+    this._occTarget = new THREE.Vector3();
+    this._occDir = new THREE.Vector3();
+    this._occRight = new THREE.Vector3();
+    this._occProbe = new THREE.Vector3();
+    this._occBox = new THREE.Box3();
+    this._probeOffsets = [
+      [0, 0.35, 0],
+      [-1.05, 0.35, 0],
+      [1.05, 0.35, 0],
+      [0, 0.05, 0],
+      [0, 0.85, 0],
+    ];
+
     // Opening Pit state
     this.pitPos = new THREE.Vector3(7.6, 0, 7.6);
     this.pitHalf = 1.75;
@@ -72,6 +91,83 @@ export class Arena {
     this._buildGarageStage(maxAnisotropy);
     this.setMode('GARAGE');
     this.setTheme('industrial');
+  }
+
+  _registerOccluder(mesh, groupToHide = mesh, nearCamCheck = false) {
+    mesh.userData.occludeGroup = groupToHide;
+    this._occludableMeshes.push(mesh);
+    if (nearCamCheck) {
+      mesh.updateWorldMatrix(true, false);
+      const box = new THREE.Box3().setFromObject(mesh).expandByScalar(0.55);
+      this._occludableNearCheck.push({ box, target: groupToHide });
+    }
+  }
+
+  clearCameraOcclusion() {
+    if (this._hiddenByOcclusion.size === 0) return;
+    for (const obj of this._hiddenByOcclusion) obj.visible = true;
+    this._hiddenByOcclusion.clear();
+  }
+
+  updateCameraOcclusion(views) {
+    this.clearCameraOcclusion();
+    if (!this.arenaGroup.visible || !views || views.length === 0) return;
+    this.arenaGroup.updateMatrixWorld(false);
+
+    const rc = this._raycaster;
+    for (let v = 0; v < views.length; v++) {
+      const view = views[v];
+      if (!view || !view.camera) continue;
+      this._occCamPos.copy(view.camera.position);
+
+      for (let n = 0; n < this._occludableNearCheck.length; n++) {
+        const entry = this._occludableNearCheck[n];
+        if (entry.box.containsPoint(this._occCamPos)) {
+          entry.target.visible = false;
+          this._hiddenByOcclusion.add(entry.target);
+        }
+      }
+
+      const targets = view.targets;
+      for (let ti = 0; ti < targets.length; ti++) {
+        const tp = targets[ti];
+        if (!tp) continue;
+        const dx = tp.x - this._occCamPos.x;
+        const dz = tp.z - this._occCamPos.z;
+        const horizLen = Math.hypot(dx, dz) || 1;
+        // Horizontal right vector perpendicular to camera->target in XZ
+        this._occRight.set(-dz / horizLen, 0, dx / horizLen);
+
+        for (let pi = 0; pi < this._probeOffsets.length; pi++) {
+          const [lat, pyOff] = this._probeOffsets[pi];
+          this._occProbe.set(
+            tp.x + this._occRight.x * lat,
+            tp.y + pyOff,
+            tp.z + this._occRight.z * lat,
+          );
+          this._occDir.subVectors(this._occProbe, this._occCamPos);
+          const dist = this._occDir.length();
+          if (dist <= 0.25) continue;
+          this._occDir.divideScalar(dist);
+
+          rc.set(this._occCamPos, this._occDir);
+          rc.near = 0.01;
+          rc.far = Math.max(0.05, dist - 0.18);
+          const hits = rc.intersectObjects(this._occludableMeshes, false);
+          for (let hi = 0; hi < hits.length; hi++) {
+            const targetObj = hits[hi].object.userData.occludeGroup || hits[hi].object;
+            if (targetObj.visible) {
+              targetObj.visible = false;
+              this._hiddenByOcclusion.add(targetObj);
+              if (targetObj.userData.isWallGroup && this.boltsMesh) {
+                this.boltsMesh.visible = false;
+                this._hiddenByOcclusion.add(this.boltsMesh);
+              }
+            }
+          }
+        }
+      }
+    }
   }
 
   _buildBattleBox(maxAnisotropy) {
@@ -132,7 +228,7 @@ export class Arena {
     const darkFrameMat = new THREE.MeshStandardMaterial({ color: '#14181f', metalness: 0.82, roughness: 0.52 });
     const rustedWallMat = new THREE.MeshStandardMaterial({ map: rustedWallTex, metalness: 0.74, roughness: 0.72 });
     const kickMat = new THREE.MeshStandardMaterial({ map: hazardTex, metalness: 0.42, roughness: 0.62 });
-    const warehouseBackdropMat = new THREE.MeshStandardMaterial({ color: '#090c11', roughness: 0.94, metalness: 0.25 });
+    const warehouseBackdropMat = new THREE.MeshStandardMaterial({ color: '#090c11', roughness: 0.94, metalness: 0.25, side: THREE.DoubleSide });
 
     const wallSides = [
       { pos: [0, 0, -this.halfSize], rotY: 0 },
@@ -147,28 +243,30 @@ export class Arena {
     const boltMat = new THREE.MeshStandardMaterial({ color: '#5b6675', metalness: 0.9, roughness: 0.35 });
     const boltCount = 80;
     const boltsMesh = new THREE.InstancedMesh(boltGeo, boltMat, boltCount);
+    this.boltsMesh = boltsMesh;
     const dummy = new THREE.Object3D();
     let bi = 0;
 
     wallSides.forEach((side, sideIdx) => {
       const g = new THREE.Group();
+      g.userData.isWallGroup = true;
       g.position.set(...side.pos);
       g.rotation.y = side.rotY;
 
       // Low yellow/black caution curb at floor level
       const curb = new THREE.Mesh(new THREE.BoxGeometry(S + 0.4, 0.24, 0.44), kickMat);
       curb.position.set(0, 0.12, 0); curb.receiveShadow = true; curb.castShadow = true;
-      g.add(curb);
+      g.add(curb); this._registerOccluder(curb, g);
 
       // Solid rusted steel lower barrier wall
       const lowerWall = new THREE.Mesh(new THREE.BoxGeometry(S + 0.4, 0.84, 0.40), rustedWallMat);
       lowerWall.position.set(0, 0.66, 0); lowerWall.receiveShadow = true; lowerWall.castShadow = true;
-      g.add(lowerWall);
+      g.add(lowerWall); this._registerOccluder(lowerWall, g);
 
       // Horizontal steel mid-rail separating barrier wall & chain-link fence
       const midRail = new THREE.Mesh(new THREE.BoxGeometry(S + 0.5, 0.12, 0.44), darkFrameMat);
       midRail.position.set(0, 1.10, 0);
-      g.add(midRail);
+      g.add(midRail); this._registerOccluder(midRail, g);
 
       // 4 individual breakable dark chain-link wire-mesh fence panels per wall
       const panelW = S / 4;
@@ -185,12 +283,12 @@ export class Arena {
         });
         const panel = new THREE.Mesh(new THREE.PlaneGeometry(panelW - 0.1, 3.05), mat);
         panel.position.set(-S / 2 + panelW * (pi + 0.5), 2.66, -0.04);
-        g.add(panel);
+        g.add(panel); this._registerOccluder(panel, g);
         this.glassPanels.push({ sideIdx, panelIdx: pi, mesh: panel, mat, crackLevel: 0 });
       }
 
       const rail = new THREE.Mesh(new THREE.BoxGeometry(S + 0.8, 0.28, 0.48), darkFrameMat);
-      rail.position.set(0, 4.22, 0); g.add(rail);
+      rail.position.set(0, 4.22, 0); g.add(rail); this._registerOccluder(rail, g);
 
       // Accumulating spark-burn wear overlay panel
       const wear = createWallWearCanvas();
@@ -200,7 +298,7 @@ export class Arena {
         new THREE.MeshBasicMaterial({ map: wear.texture, transparent: true, depthWrite: false, side: THREE.DoubleSide }),
       );
       wearPlane.position.set(0, 2.66, -0.02);
-      g.add(wearPlane);
+      g.add(wearPlane); this._registerOccluder(wearPlane, g);
 
       // Keep the camera-facing front wall (+Z, sideIdx === 1) clear of banners and backdrop planes
       if (sideIdx !== 1) {
@@ -213,13 +311,13 @@ export class Arena {
             new THREE.MeshStandardMaterial({ map: bannerTex, color: '#7c8591', roughness: 0.78, metalness: 0.2, side: THREE.DoubleSide }),
           );
           banner.position.set(bx, 5.15, -0.18);
-          g.add(banner);
+          g.add(banner); this._registerOccluder(banner, g);
         });
 
         // Dark matte outer warehouse enclosure wall behind the fence
         const backWall = new THREE.Mesh(new THREE.PlaneGeometry(S + 14, 14), warehouseBackdropMat);
         backWall.position.set(0, 5.5, -4.8);
-        g.add(backWall);
+        g.add(backWall); this._registerOccluder(backWall, g);
       }
 
       const postStep = S / 6;
@@ -227,6 +325,7 @@ export class Arena {
         const x = -this.halfSize + i * postStep;
         const beam = new THREE.Mesh(new THREE.BoxGeometry(0.18, 4.25, 0.26), darkFrameMat);
         beam.position.set(x, 2.12, -0.16); beam.castShadow = true; g.add(beam);
+        this._registerOccluder(beam, g);
         if (bi < boltCount) {
           dummy.position.set(side.pos[0] + (sideIdx < 2 ? x : 0), 4.24, side.pos[2] + (sideIdx >= 2 ? x : 0));
           dummy.updateMatrix();
@@ -246,11 +345,15 @@ export class Arena {
       [this.halfSize - 0.65, this.halfSize - 0.65, (-3 * Math.PI) / 4],
     ];
     for (const [cx, cz, ang] of cornerCoords) {
+      const towerGroup = new THREE.Group();
       const tower = new THREE.Mesh(new THREE.CylinderGeometry(0.65, 0.72, 4.4, 8), darkFrameMat);
       tower.position.set(cx > 0 ? this.halfSize : -this.halfSize, 2.2, cz > 0 ? this.halfSize : -this.halfSize);
-      tower.castShadow = true; this.arenaGroup.add(tower);
+      tower.castShadow = true; towerGroup.add(tower);
       const beacon = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.38, 0.26, 12), this.beaconMat);
-      beacon.position.set(tower.position.x, 4.55, tower.position.z); this.arenaGroup.add(beacon);
+      beacon.position.set(tower.position.x, 4.55, tower.position.z); towerGroup.add(beacon);
+      this.arenaGroup.add(towerGroup);
+      this._registerOccluder(tower, towerGroup);
+      this._registerOccluder(beacon, towerGroup);
 
       const bumperMesh = new THREE.Mesh(
         new THREE.BoxGeometry(2.1, 0.62, 0.34),
@@ -259,6 +362,7 @@ export class Arena {
       bumperMesh.position.set(cx, 0.36, cz);
       bumperMesh.rotation.y = ang;
       this.arenaGroup.add(bumperMesh);
+      this._registerOccluder(bumperMesh, bumperMesh);
       this.cornerBumpers.push({ mesh: bumperMesh, basePos: bumperMesh.position.clone(), normal: new THREE.Vector3(-Math.sign(cx), 0, -Math.sign(cz)).normalize(), kick: 0 });
     }
 
@@ -272,6 +376,7 @@ export class Arena {
       const mesh = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.55, 0.28), mat);
       mesh.position.copy(def.pos);
       this.arenaGroup.add(mesh);
+      this._registerOccluder(mesh, mesh);
       this.wallButtons.push({ mesh, mat, pos: def.pos, action: def.action, cooldown: 0 });
     }
 
@@ -340,30 +445,39 @@ export class Arena {
     this.hammerPivot.rotation.z = -0.85;
     hGroup.add(this.hammerPivot);
     this.arenaGroup.add(hGroup);
+    this._registerOccluder(arm, this.hammerPivot);
+    this._registerOccluder(head, this.hammerPivot);
 
     // ─── Overhead Warehouse Rafters, Stadium LED Banks & Moody Lighting ──────
     for (const tx of [-5.8, 5.8]) {
       const truss = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.42, S + 6), darkFrameMat);
       truss.position.set(tx, 7.6, 0); this.arenaGroup.add(truss);
+      this._registerOccluder(truss, truss, true);
     }
     for (const rz of [-7.2, 0, 7.2]) {
       const crossBeam = new THREE.Mesh(new THREE.BoxGeometry(S + 8, 0.34, 0.38), darkFrameMat);
       crossBeam.position.set(0, 7.85, rz); this.arenaGroup.add(crossBeam);
+      this._registerOccluder(crossBeam, crossBeam, true);
       // Angled steel rafters rising into dark warehouse ceiling
       for (const side of [-1, 1]) {
         const rafter = new THREE.Mesh(new THREE.BoxGeometry(10.5, 0.24, 0.26), darkFrameMat);
         rafter.position.set(side * 6.2, 8.35, rz);
         rafter.rotation.z = side * -0.14;
         this.arenaGroup.add(rafter);
+        this._registerOccluder(rafter, rafter, true);
       }
     }
     for (const lx of [-5.4, 0, 5.4]) {
       for (const lz of [-7.2, 7.2]) {
+        const fixtureGroup = new THREE.Group();
         const housing = new THREE.Mesh(new THREE.BoxGeometry(1.22, 0.22, 0.62), darkFrameMat);
-        housing.position.set(lx, 7.46, lz); this.arenaGroup.add(housing);
+        housing.position.set(lx, 7.46, lz); fixtureGroup.add(housing);
         const fMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.35, 1.45, 1.65), toneMapped: false });
         const face = new THREE.Mesh(new THREE.BoxGeometry(1.05, 0.08, 0.45), fMat);
-        face.position.set(lx, 7.35, lz); this.arenaGroup.add(face);
+        face.position.set(lx, 7.35, lz); fixtureGroup.add(face);
+        this.arenaGroup.add(fixtureGroup);
+        this._registerOccluder(housing, fixtureGroup, true);
+        this._registerOccluder(face, fixtureGroup, true);
         this.fixtureMats.push({ mat: fMat, phase: lx * 1.7 + lz * 0.9 });
       }
     }

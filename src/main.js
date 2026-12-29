@@ -778,6 +778,19 @@ function tick(now) {
   if (gameState !== 'GARAGE' && gameState !== 'COMBAT_PHOTO') {
     hud.updatePerfHud(configs.settings.debugHud, perf.getTelemetry(sparkEngine.activeCount, fireEngine.activeFlameCount));
   }
+  if (gameState === 'GARAGE' || !combatEngine.bots.p1 || !combatEngine.bots.p2) {
+    arena.clearCameraOcclusion();
+  } else {
+    const p1Pos = combatEngine.bots.p1.body.position;
+    const p2Pos = combatEngine.bots.p2.body.position;
+    const views = rendererCore.multiPass.viewMode !== 'shared'
+      ? [
+        { camera: rendererCore.camP1, targets: [p1Pos] },
+        { camera: rendererCore.camP2, targets: [p2Pos] },
+      ]
+      : [{ camera: rendererCore.camera, targets: [p1Pos, p2Pos] }];
+    arena.updateCameraOcclusion(views);
+  }
   rendererCore.render();
 }
 
